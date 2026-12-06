@@ -100,7 +100,9 @@ class TestCreateListing(ApiListingsTestCase):
 
 		not_used = api.create_listing(**self.create_args())
 		doc = frappe.get_doc("Listing", not_used["name"])
-		self.assertEqual((doc.price_suggestion_used, doc.price_suggestion_horizon), (0, None))
+		self.assertEqual(doc.price_suggestion_used, 0)
+		# An unset Select field reads back as "" (or None on older Frappe): either means "not used".
+		self.assertFalse(doc.price_suggestion_horizon)
 
 	def test_only_a_verified_seller_can_create(self):
 		args = self.create_args()

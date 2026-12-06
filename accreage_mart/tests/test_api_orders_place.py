@@ -46,7 +46,7 @@ class TestPlaceOrder(OrderApiTestCase):
 		self.assertEqual(result["unit"], "kg")
 		self.assertEqual(result["listed_unit_price"], 120)
 		self.assertEqual(result["total_price"], 6000)
-		self.assertFalse(result["agreed_unit_price"])
+		self.assertIsNone(result["agreed_unit_price"])
 		self.assertEqual(result["offer_count"], 0)
 		self.assertEqual(result["offers"], [])
 		self.assertEqual(result["source"], ou.SOURCE_DIRECT)

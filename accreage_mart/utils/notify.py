@@ -66,21 +66,71 @@ def notify(
 	)
 
 	for channel in channels:
-		log.append(
-			"custom_delivery_log",
-			_dispatch(channel, user, title, message, email_template, email_context, email_cta_label, email_cta_url),
-		)
+		log.append("custom_delivery_log", _initial_row(channel))
 
 	log.insert(ignore_permissions=True)
 	frappe.db.commit()
+
+	# Sending over SMTP takes seconds, so the email goes out from a background worker and the
+	# request that triggered it answers straight away. Tests run it inline (same results).
+	if any(row.channel == CHANNEL_EMAIL for row in log.custom_delivery_log):
+		frappe.enqueue(
+			"accreage_mart.utils.notify.deliver_email",
+			queue="short",
+			now=bool(frappe.flags.in_test),
+			enqueue_after_commit=not frappe.flags.in_test,
+			log_name=log.name,
+			user=user,
+			title=title,
+			message=message,
+			email_template=email_template,
+			email_context=email_context,
+			cta_label=email_cta_label,
+			cta_url=email_cta_url,
+		)
+		if frappe.flags.in_test:
+			log.reload()
 	return log
 
 
-def _dispatch(channel, user, title, message, email_template, email_context, cta_label, cta_url) -> dict:
+def _initial_row(channel: str) -> dict:
 	canonical = _canonical_channel(channel)
 	if canonical == CHANNEL_SMS:
 		return {"channel": CHANNEL_SMS, "status": STATUS_NOT_IMPLEMENTED}
-	return _send_email(user, title, message, email_template, email_context, cta_label, cta_url)
+	return {"channel": CHANNEL_EMAIL, "status": STATUS_PENDING}
+
+
+def deliver_email(
+	log_name: str,
+	user: str,
+	title: str,
+	message: str,
+	email_template: str | None = None,
+	email_context: dict | None = None,
+	cta_label: str | None = None,
+	cta_url: str | None = None,
+) -> None:
+	"""Background job: send the email for one Notification Log and record the outcome on its
+	pending Email delivery row(s)."""
+	rows = frappe.get_all(
+		"Notification Delivery Log",
+		filters={
+			"parent": log_name,
+			"parenttype": "Notification Log",
+			"channel": CHANNEL_EMAIL,
+			"status": STATUS_PENDING,
+		},
+		pluck="name",
+	)
+	for row_name in rows:
+		result = _send_email(user, title, message, email_template, email_context, cta_label, cta_url)
+		frappe.db.set_value(
+			"Notification Delivery Log",
+			row_name,
+			{"status": result["status"], "error": result.get("error"), "sent_at": result.get("sent_at")},
+			update_modified=False,
+		)
+	frappe.db.commit()
 
 
 def _canonical_channel(channel: str) -> str:

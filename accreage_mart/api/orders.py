@@ -352,6 +352,8 @@ def _order_summary(row, viewer: str) -> dict:
 	data = {field: row.get(field) for field in ORDER_LIST_FIELDS}
 	for field in CHECK_FIELDS:
 		data[field] = bool(data[field])
+	# A Currency field reads 0 until a price is agreed; the contract is null for "not agreed yet".
+	data["agreed_unit_price"] = flt(data["agreed_unit_price"]) or None
 	data.pop("seller")
 	data.pop("buyer")
 	data["listing"] = _listing_summary(row.get("listing"))
