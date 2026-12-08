@@ -37,7 +37,7 @@ class ImageTestCase(FrappeTestCase):
 		purge(SELLER_A, SELLER_B)
 		self.seller = make_seller(SELLER_A)
 		self.other = make_seller(SELLER_B)
-		# D16 (Epic 08): a seller needs bank details to create / duplicate / resubmit a listing.
+		# A seller needs bank details to create / duplicate / resubmit a listing.
 		set_bank_details(self.seller)
 		set_bank_details(self.other)
 		self.category = make_category()

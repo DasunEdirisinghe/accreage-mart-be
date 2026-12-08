@@ -1,4 +1,4 @@
-"""Whitelisted staff review endpoints for listings (Epic 04, Story 4.4).
+"""Whitelisted staff review endpoints for listings.
 
 Referenced from the frontend as ``accreage_mart.api.listing_review.<fn>``.
 

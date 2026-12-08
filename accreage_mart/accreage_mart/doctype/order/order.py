@@ -24,7 +24,7 @@ class Order(Document):
 			self._guard_invoice()
 
 	def _guard_invoice(self):
-		"""REQ-9 - an order's invoice number and invoice file, once set, never change."""
+		"""An order's invoice number and invoice file, once set, never change."""
 		before = self.get_doc_before_save()
 		if not before:
 			return
@@ -33,7 +33,7 @@ class Order(Document):
 				frappe.throw(_("An order's invoice cannot be changed."))
 
 	def _guard_staff_payment_approval(self):
-		"""D13 audit trail - a staff payment approval, once recorded, never changes."""
+		"""A staff payment approval, once recorded, never changes."""
 		before = self.get_doc_before_save()
 		if not before or not before.staff_payment_approved_by:
 			return
@@ -42,7 +42,7 @@ class Order(Document):
 				frappe.throw(_("A staff payment approval cannot be changed."))
 
 	def _guard_locked_price(self):
-		"""REQ-12 - quantity and the agreed price never change once the order is confirmed."""
+		"""Quantity and the agreed price never change once the order is confirmed."""
 		before = self.get_doc_before_save()
 		if not before or before.status not in ou.PRICE_LOCKED_STATUSES:
 			return

@@ -161,7 +161,7 @@ class TestCsvMirror(FrappeTestCase):
 		self.assertEqual(len(self._read_csv(TEST_COMMODITY_OTHER)) - 1, 6)
 
 	def test_refresh_commodity_forecast_also_refreshes_the_mirror(self):
-		# Story 3.7's orchestrator (forecasting.refresh_commodity_forecast) must call
+		# The orchestrator (forecasting.refresh_commodity_forecast) must call
 		# generate_for_commodity as its 4th step, keeping the mirror current on every daily
 		# run - not only when csv_mirror is invoked directly.
 		class FakeProphet:

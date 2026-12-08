@@ -1,4 +1,4 @@
-"""Story 8.2 - negotiation, listed-price confirmation and the stock-impact figures."""
+"""Negotiation, listed-price confirmation and the stock-impact figures."""
 
 from datetime import timedelta
 

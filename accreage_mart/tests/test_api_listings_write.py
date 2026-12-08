@@ -29,7 +29,7 @@ class ApiListingsTestCase(FrappeTestCase):
 		purge(SELLER_A, SELLER_B)
 		self.seller = make_seller(SELLER_A)
 		self.other = make_seller(SELLER_B)
-		# D16 (Epic 08): a seller needs bank details to create / duplicate / resubmit a listing.
+		# A seller needs bank details to create / duplicate / resubmit a listing.
 		set_bank_details(self.seller)
 		set_bank_details(self.other)
 		self.category = make_category()
@@ -554,7 +554,7 @@ class TestNoHardDelete(ApiListingsTestCase):
 
 
 class TestBankDetailsRequired(ApiListingsTestCase):
-	"""D16 (Epic 08): no bank details, no new goods on sale - other listing actions keep working."""
+	"""No bank details, no new goods on sale - other listing actions keep working."""
 
 	MESSAGE = "Add your bank details first, so buyers can pay you."
 

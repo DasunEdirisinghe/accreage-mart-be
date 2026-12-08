@@ -1,4 +1,4 @@
-"""Story 2.2: backfill the new tri-state verification_status from the existing
+"""Backfill the new tri-state verification_status from the existing
 verified boolean, so already-verified sellers/buyers don't reappear as "Pending"."""
 
 import frappe

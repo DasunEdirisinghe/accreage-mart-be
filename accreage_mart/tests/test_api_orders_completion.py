@@ -1,4 +1,4 @@
-"""Story 8.4 - delivery, completion and the order invoice (REQ-9)."""
+"""Delivery, completion and the order invoice."""
 
 import io
 import re

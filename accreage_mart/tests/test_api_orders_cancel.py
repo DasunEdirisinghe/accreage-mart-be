@@ -1,4 +1,4 @@
-"""Story 8.2 - cancelling orders (D5 + D13) and the cancellation requests."""
+"""Cancelling orders and the cancellation requests."""
 
 from typing import ClassVar
 
@@ -55,7 +55,7 @@ class CancelTestCase(FrappeTestCase):
 		return make_confirmed_order(self.listing, BUYER_A, **overrides).name
 
 	def after_rejected_slip(self, **overrides):
-		"""Back in ``confirmed`` after the seller rejected the buyer's slip (D13)."""
+		"""Back in ``confirmed`` after the seller rejected the buyer's slip."""
 		return self.confirmed(has_submitted_proof=1, **overrides)
 
 	def status(self, order):
@@ -63,7 +63,7 @@ class CancelTestCase(FrappeTestCase):
 
 
 class TestCancelMatrix(CancelTestCase):
-	"""D5 + D13: buyer / seller / staff x the order's state."""
+	"""Buyer / seller / staff x the order's state."""
 
 	def test_buyer_cancels_freely_before_the_price_is_agreed(self):
 		for order in (self.pending(), self.negotiating()):

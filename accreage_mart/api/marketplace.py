@@ -1,4 +1,4 @@
-"""Whitelisted read endpoints for listings (Epic 04, Story 4.3).
+"""Whitelisted read endpoints for listings.
 
 Referenced from the frontend as ``accreage_mart.api.marketplace.<fn>``.
 

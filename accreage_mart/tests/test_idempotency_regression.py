@@ -1,11 +1,11 @@
-"""Story 3.12: idempotency regression pass. No new production code - this exercises Stories
-3.1-3.11's existing behavior end to end, twice in a row against the same day's fixture data,
+"""Idempotency regression pass. No new production code - this exercises the
+pricing pipeline's existing behavior end to end, twice in a row against the same day's fixture data,
 and proves nothing duplicates or drifts on a rerun.
 
 Note on frappe.enqueue: it does NOT run synchronously under frappe.flags.in_test by default
 (call_directly requires now=True or is_async=False - verified against
 frappe/utils/background_jobs.py rather than assumed). So this test mocks frappe.enqueue (same
-as every other story's tests) and explicitly calls refresh_price_forecasts(commodities=[...])
+as the other pricing tests) and explicitly calls refresh_price_forecasts(commodities=[...])
 itself afterward, scoped to the test commodity only - this genuinely exercises the real
 ingest -> close-out/rescore/regenerate -> mirror chain without touching real Redis or the real
 65-commodity dataset.
@@ -167,7 +167,7 @@ class TestIdempotencyRegression(FrappeTestCase):
 		self.assertEqual(commodity_2.sample_size_8_14d, commodity_1.sample_size_8_14d)
 		self.assertEqual(commodity_2.sample_size_15_30d, commodity_1.sample_size_15_30d)
 
-		# the CSV mirror (Story 3.10, wired as forecasting.py's 4th step) stays a single File
+		# the CSV mirror (wired as forecasting.py's 4th step) stays a single File
 		files = frappe.get_all(
 			"File", filters={"attached_to_doctype": "Commodity", "attached_to_name": TEST_COMMODITY}
 		)

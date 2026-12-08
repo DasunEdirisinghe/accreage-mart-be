@@ -11,7 +11,7 @@ from accreage_mart.pricing.backfill import run as run_backfill
 FIELDS = ["ds", "y", "item", "category", "market", "unit", "min_price", "max_price", "average_computed"]
 
 # Two commodities with the SAME item text ("Imported") but different categories - regression
-# coverage for the naming collision found while building this story (see pricing/naming.py).
+# coverage for the naming collision that item text alone would cause (see pricing/naming.py).
 FIXTURE_ROWS = {
 	"onion_imported.csv": [
 		{"ds": "2024-01-01", "y": "100.0", "item": "Imported", "category": "Onion", "market": "Pettah",

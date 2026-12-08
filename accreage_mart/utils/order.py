@@ -1,12 +1,12 @@
-"""Order state machine, deadline rules and access hooks (Epic 08).
+"""Order state machine, deadline rules and access hooks.
 
 Every status change an order can go through lives in :data:`TRANSITIONS`, keyed by
-``(from_status, to_status)`` with the actors allowed to drive it. The D13 "cancelling after a
+``(from_status, to_status)`` with the actors allowed to drive it. The "cancelling after a
 payment slip" rules are the one place where the answer also depends on the order's flags, so
 they sit in :func:`can_transition` rather than in the table. The API (``api/orders.py``) asks
 :func:`assert_transition` before every change and writes inside :func:`accreage_mart.utils.listing.system_write`.
 
-Deadlines (D14): an order carries one ``status_deadline`` for its current status. :func:`deadline_info`
+Deadlines: an order carries one ``status_deadline`` for its current status. :func:`deadline_info`
 says who must act before it (``action_by``) and what happens when it passes (``on_expiry``), so both
 parties can show the same countdown.
 
@@ -46,7 +46,7 @@ STATUSES = (
 TERMINAL_STATUSES = (COMPLETED, CANCELLED)
 # "Active" = still being worked on: drives the listing hide/archive warning.
 ACTIVE_STATUSES = tuple(s for s in STATUSES if s not in TERMINAL_STATUSES)
-# Price is locked from here on (REQ-12); the buyer may see the seller's bank details.
+# Price is locked from here on; the buyer may see the seller's bank details.
 PRICE_LOCKED_STATUSES = (CONFIRMED, PAYMENT_REVIEW, PAID, DELIVERED, COMPLETED)
 
 SOURCE_DIRECT = "Direct"
@@ -75,7 +75,7 @@ STAFF = "staff"
 SYSTEM = "system"  # the scheduler / auction close
 NONE = "none"
 
-# -- deadlines (D4, D14) ---------------------------------------------------------------------------
+# -- deadlines -------------------------------------------------------------------------------------
 
 CONFIRM_HOURS = 48  # pending_confirmation, and each open offer while negotiating
 PAYMENT_HOURS = 72  # confirmed -> slip upload
@@ -91,14 +91,14 @@ ON_EXPIRY_AUTO_COMPLETE = "auto_complete"
 TRANSITIONS: dict[tuple[str | None, str], frozenset[str]] = {
 	(None, PENDING_CONFIRMATION): frozenset({BUYER}),
 	(None, NEGOTIATING): frozenset({BUYER}),
-	(None, CONFIRMED): frozenset({SYSTEM}),  # auction win (D8)
+	(None, CONFIRMED): frozenset({SYSTEM}),  # auction win
 	(PENDING_CONFIRMATION, CONFIRMED): frozenset({SELLER}),
 	(PENDING_CONFIRMATION, CANCELLED): frozenset({BUYER, SELLER, STAFF, SYSTEM}),
 	(NEGOTIATING, CONFIRMED): frozenset({BUYER, SELLER}),  # accept; turn order checked by the API
 	(NEGOTIATING, CANCELLED): frozenset({BUYER, SELLER, STAFF, SYSTEM}),
 	(CONFIRMED, PAYMENT_REVIEW): frozenset({BUYER}),
-	(CONFIRMED, PAID): frozenset({STAFF}),  # staff approve a payment on a flagged order (D13)
-	(CONFIRMED, CANCELLED): frozenset({BUYER, SELLER, STAFF, SYSTEM}),  # narrowed by D13 below
+	(CONFIRMED, PAID): frozenset({STAFF}),  # staff approve a payment on a flagged order
+	(CONFIRMED, CANCELLED): frozenset({BUYER, SELLER, STAFF, SYSTEM}),  # narrowed below once a slip exists
 	(PAYMENT_REVIEW, PAID): frozenset({SELLER, STAFF}),
 	(PAYMENT_REVIEW, CONFIRMED): frozenset({SELLER, STAFF}),  # slip rejected
 	(PAID, DELIVERED): frozenset({SELLER}),
@@ -112,10 +112,10 @@ def allowed_transitions(from_status: str | None) -> dict[str, frozenset[str]]:
 
 
 def can_transition(order, to_status: str, actor: str) -> bool:
-	"""Whether ``actor`` may move ``order`` (a doc or dict with ``status`` and the D13 flags)
+	"""Whether ``actor`` may move ``order`` (a doc or dict with ``status`` and the payment-slip flags)
 	to ``to_status``.
 
-	D13 - once a slip has been submitted (``has_submitted_proof``), a ``confirmed`` order can be
+	Once a slip has been submitted (``has_submitted_proof``), a ``confirmed`` order can be
 	ended only by the buyer or staff: never by the seller alone, never by the 72 h timer. Before
 	any slip, the buyer cannot cancel a ``confirmed`` order directly - they send a cancellation
 	request the seller accepts (the seller then cancels).
@@ -182,7 +182,7 @@ def open_offer_party(order_name: str) -> str | None:
 
 def deadline_info(order) -> dict:
 	"""``status_deadline``, ``action_by`` (buyer/seller/staff/none) and ``on_expiry``
-	(cancel/staff_review/auto_complete/None) for the order's current status (D14)."""
+	(cancel/staff_review/auto_complete/None) for the order's current status."""
 	status = order.get("status")
 	deadline = order.get("status_deadline")
 	if status == PENDING_CONFIRMATION:
@@ -195,7 +195,7 @@ def deadline_info(order) -> dict:
 			# The 72 h passed after a rejected slip: staff decide; nobody is on a clock.
 			return _deadline(None, STAFF, None)
 		if not deadline:
-			# D16 - an auction-win order whose seller has no bank details yet: the seller must add
+			# An auction-win order whose seller has no bank details yet: the seller must add
 			# them, and the buyer's 72 h only starts once they do. Nothing happens on its own.
 			return _deadline(None, SELLER, None)
 		on_expiry = ON_EXPIRY_STAFF_REVIEW if order.get("has_submitted_proof") else ON_EXPIRY_CANCEL
@@ -222,7 +222,7 @@ def deadline_passed(order, now=None) -> bool:
 
 
 def assert_before_deadline(order) -> None:
-	"""D14 - every party action is refused once the deadline has passed, even before the
+	"""Every party action is refused once the deadline has passed, even before the
 	scheduled job has processed the order."""
 	if deadline_passed(order):
 		frappe.throw(_("The deadline for this step has passed."))
@@ -245,7 +245,7 @@ def viewer_role(order, user: str | None = None) -> str | None:
 	return None
 
 
-# -- seller bank details (D10) ---------------------------------------------------------------------
+# -- seller bank details ---------------------------------------------------------------------------
 
 BANK_FIELDS = ("bank_name", "bank_branch", "account_name", "account_number")
 ACCOUNT_NUMBER_RE = re.compile(r"^\d{5,20}$")
@@ -281,16 +281,16 @@ def active_order_count(listing_name: str) -> int:
 	return frappe.db.count("Order", {"listing": listing_name, "status": ["in", ACTIVE_STATUSES]})
 
 
-# -- stock impact (D11) ----------------------------------------------------------------------------
+# -- stock impact ----------------------------------------------------------------------------------
 
-# Price agreed but stock not yet subtracted (that happens on payment approval, D7).
+# Price agreed but stock not yet subtracted (that happens on payment approval).
 STOCK_HOLDING_STATUSES = (CONFIRMED, PAYMENT_REVIEW)
 # Stock already subtracted for these.
 STOCK_DEDUCTED_STATUSES = (PAID, DELIVERED, COMPLETED)
 
 
 def stock_impact(order) -> dict:
-	"""What the listing's stock looks like if every price-agreed order on it is paid (D11).
+	"""What the listing's stock looks like if every price-agreed order on it is paid.
 
 	``held_by_others`` is the quantity of the listing's *other* ``confirmed`` /
 	``payment_review`` orders. ``this_order_pending`` says whether this order's quantity is still
@@ -327,13 +327,13 @@ def stock_impact(order) -> dict:
 
 
 def stock_after_payment(stock_now, quantity) -> tuple[float, float]:
-	"""``(stock_after, shortfall)`` when an order of ``quantity`` is paid (D7, D11): stock drops by the
+	"""``(stock_after, shortfall)`` when an order of ``quantity`` is paid: stock drops by the
 	order quantity and is floored at 0; ``shortfall`` is how much the seller is short."""
 	stock_now, quantity = flt(stock_now), flt(quantity)
 	return max(0.0, stock_now - quantity), max(0.0, quantity - stock_now)
 
 
-# -- payment slips (REQ-5/6, D10) ------------------------------------------------------------------
+# -- payment slips ---------------------------------------------------------------------------------
 
 MAX_SLIP_BYTES = 5 * 1024 * 1024
 SLIP_FILE_PREFIX = "ppf-"
@@ -392,12 +392,12 @@ def reviewer_role(proof, order) -> str | None:
 	return SELLER if lu.owns_listing(order.get("seller"), reviewer) else STAFF
 
 
-# -- cancellation (D5, D13) ------------------------------------------------------------------------
+# -- cancellation ----------------------------------------------------------------------------------
 
 
 def cancel_refusal(order, actor: str) -> str | None:
 	"""Why ``actor`` may not cancel ``order`` right now, in plain words, or None if they may.
-	Mirrors :func:`can_transition` for ``-> cancelled`` with a message per D5 / D13 case."""
+	Mirrors :func:`can_transition` for ``-> cancelled`` with a message for each case."""
 	if can_transition(order, CANCELLED, actor):
 		return None
 	status = order.get("status")

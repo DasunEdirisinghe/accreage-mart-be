@@ -530,8 +530,8 @@ def ensure_email_templates():
 def ensure_seed_admin():
 	"""Seed one named Admin so a fresh site has someone who can provision staff.
 
-	Created disabled — it gets in through the password-reset / set-password flow
-	(Story 1.8). Frappe's built-in ``Administrator`` also works as an admin.
+	Created disabled — it gets in through the password-reset / set-password flow.
+	Frappe's built-in ``Administrator`` also works as an admin.
 	"""
 	if frappe.db.exists("User", SEED_ADMIN_EMAIL):
 		return

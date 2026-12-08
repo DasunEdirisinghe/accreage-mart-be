@@ -1,4 +1,4 @@
-"""Listing image handling (Epic 04, Story 4.5): content checks, storage, ownership, cleanup.
+"""Listing image handling: content checks, storage, ownership, cleanup.
 
 Uploads are public files with a random name (the original filename is never kept: it can leak
 personal information) and are not attached to anything until a listing references them. A daily

@@ -21,7 +21,7 @@ class TestApiPricing(FrappeTestCase):
 		self.threshold_15_30d = self.settings.mape_threshold_15_30d
 
 		# get_price_suggestion/get_price_history_and_forecast are pure reads - nothing here
-		# calls frappe.db.commit(), so no test-isolation leak risk (unlike Stories 3.2/3.4/3.6/3.7).
+		# calls frappe.db.commit(), so no test-isolation leak risk.
 		# last_evaluated_on must be set for a tier to ever be trusted - Frappe's Float columns
 		# default an unset mape_* to 0.0, never NULL, so last_evaluated_on (nullable Date) is
 		# the only reliable "has this commodity ever actually been scored" signal.
@@ -37,7 +37,7 @@ class TestApiPricing(FrappeTestCase):
 			}
 		).insert(ignore_permissions=True)
 
-		# Regression fixture for the bug this story fixes: a brand-new commodity with no
+		# Regression fixture for a past bug: a brand-new commodity with no
 		# accumulated sample size at all, but a genuinely good MAPE, must now get a suggestion -
 		# gating is MAPE-only, sample size is no longer consulted anywhere in pricing.py.
 		frappe.get_doc(
@@ -90,7 +90,7 @@ class TestApiPricing(FrappeTestCase):
 		self.assertEqual(result["tiers"]["long"], "unavailable")  # mape_15_30d above its threshold
 
 	def test_disabled_commodity_is_unavailable_with_its_own_reason(self):
-		# Story 5.2: staff can turn a commodity's suggestions off (Commodity.is_active) without
+		# Staff can turn a commodity's suggestions off (Commodity.is_active) without
 		# deleting any data. This must be distinguishable from "no_commodity_linked" so the
 		# seller sees an accurate message, not "there's no price reference for this category".
 		frappe.db.set_value("Commodity", TEST_COMMODITY_GOOD, "is_active", 0)
@@ -103,7 +103,7 @@ class TestApiPricing(FrappeTestCase):
 	def test_never_evaluated_commodity_stays_unavailable_despite_a_zero_mape(self):
 		# Frappe's Float columns default an unset mape_* to 0.0, never NULL - a commodity that
 		# has literally never been scored (last_evaluated_on is empty) must not be read as a
-		# perfect 0% score. This is the regression this story's fix (last_evaluated_on gating)
+		# perfect 0% score. This is the regression the fix (last_evaluated_on gating)
 		# exists for; without it every brand-new Commodity would show "direct" for every horizon.
 		commodity = frappe.get_doc(
 			{"doctype": "Commodity", "commodity_name": "Test Pricing API Never Evaluated", "market": "Peliyagoda"}
@@ -119,7 +119,7 @@ class TestApiPricing(FrappeTestCase):
 			frappe.delete_doc("Commodity", commodity.name, force=True, ignore_permissions=True)
 
 	def test_zero_sample_size_no_longer_blocks_a_good_mape(self):
-		# This is the exact bug the epic fixes: a brand-new commodity with sample_size 0 but a
+		# Guards against a past bug: a brand-new commodity with sample_size 0 but a
 		# genuinely good MAPE must show a suggestion - sample size is not consulted anymore.
 		category = frappe.get_doc(
 			{"doctype": "Category", "title": "Test Pricing API Zero Sample Category", "area": "Vegetables", "commodity": TEST_COMMODITY_ZERO_SAMPLE}

@@ -1,4 +1,4 @@
-"""Shared fixtures for the Epic 08 order tests (built on the Epic 04 listing fixtures)."""
+"""Shared fixtures for the order tests (built on the listing fixtures)."""
 
 import frappe
 from frappe.utils import add_to_date, now_datetime
@@ -162,7 +162,7 @@ def purge_orders(*emails: str) -> None:
 			frappe.db.delete(
 				"Comment", {"reference_doctype": "Payment Proof", "reference_name": ["in", proofs]}
 			)
-		# Invoice PDFs (Story 8.4) attached to the test orders.
+		# Invoice PDFs attached to the test orders.
 		for name in frappe.get_all(
 			"File",
 			filters={"attached_to_doctype": "Order", "attached_to_name": ["in", orders]},

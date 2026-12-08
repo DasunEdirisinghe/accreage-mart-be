@@ -12,7 +12,7 @@ from accreage_mart.pricing.extractor import parse as parse_pdf
 from accreage_mart.pricing.harti_client import download_latest_pdf, fetch_real_pdf_index
 
 # Safety bound on how far back a single run will try to catch up - not expected to trigger in
-# normal operation (including the very first run after the Story 3.2 backfill, which typically
+# normal operation (including the very first run after the historical backfill, which typically
 # only needs to close a gap of days, not months). Guards against a genuinely broken state (e.g.
 # Commodity Price Record unexpectedly empty) walking an unbounded date range in one job.
 MAX_LOOKBACK_DAYS = 90
@@ -164,7 +164,7 @@ def refresh_price_forecasts(commodities=None):
 
 	commodities is normally looked up from the DB (every active Commodity); tests may pass an
 	explicit list instead, so a test run never touches real commodities' forecast/accuracy
-	data (same pattern as Story 3.6's bootstrap_all)."""
+	data (same pattern as bootstrap_all)."""
 	from accreage_mart.pricing.forecasting import refresh_commodity_forecast
 
 	if commodities is None:

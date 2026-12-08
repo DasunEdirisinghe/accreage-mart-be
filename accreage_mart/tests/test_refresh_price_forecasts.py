@@ -193,10 +193,9 @@ class TestRefreshPriceForecasts(FrappeTestCase):
 
 	def test_refresh_price_forecasts_isolates_per_commodity_failure(self):
 		# Deliberately does not mock frappe.log_error - that's a shared, globally-used
-		# function (same category of risk as Story 3.4's frappe.db.get_value lesson), and
+		# function (the same risk as mocking frappe.db.get_value), and
 		# asserting on Error Log's exact field names would be guessing at Frappe internals
-		# without verifying them (already wrong twice this session - see Story 3.6/3.7's
-		# other fixes). What actually matters here, and is safe to assert precisely: the
+		# without verifying them. What actually matters here, and is safe to assert precisely: the
 		# call never raises, and a failure on one commodity doesn't stop the next one.
 		self._seed_commodity_with_history(TEST_COMMODITY, num_days=60)
 		self._seed_commodity_with_history(TEST_COMMODITY_OTHER, num_days=60)

@@ -9,7 +9,7 @@ from accreage_mart.utils import order as ou
 
 class PaymentProof(Document):
 	"""A buyer's bank slip plus the payment details they entered. Written only through the API;
-	read-only once reviewed and never deletable (D13 audit trail)."""
+	read-only once reviewed and never deletable, to keep an audit trail."""
 
 	def validate(self):
 		if not lu.can_system_write():

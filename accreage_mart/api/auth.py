@@ -9,25 +9,23 @@ Guard matrix
 Endpoint                  Caller            Notes
 ========================  ================  ===================================
 get_user_info             authenticated     current user + primary role + profile
-register_buyer            guest             creates invited User + Buyer Profile (1.9)
-register_seller           guest             creates invited User + Seller Profile (1.10)
-set_password              guest             key-based, single use (Story 1.8)
-check_reset_key           guest             is a set-password link still valid (1.8)
-account_hint              guest             is an address a pending account (1.8)
-request_password_reset    guest             generic response, rate-limited (1.8)
-resend_activation         guest             only for status "invited" (Story 1.8)
-create_staff              Admin / Administrator   emails an invite (Story 1.11)
-list_accounts             Staff / Admin     real staff/member rows (Story 1.14; Staff read
-                                             access added Story 2.3 for the dashboard stats)
-set_account_status        Admin / Administrator   active/suspended/deactivated (Story 1.14)
-account_applications      Staff / Admin     buyer/seller applications, any status (Story 2.2;
-                                             was pending_accounts, Story 1.13 — now returns
+register_buyer            guest             creates invited User + Buyer Profile
+register_seller           guest             creates invited User + Seller Profile
+set_password              guest             key-based, single use
+check_reset_key           guest             is a set-password link still valid
+account_hint              guest             is an address a pending account
+request_password_reset    guest             generic response
+resend_activation         guest             only for status "invited"
+create_staff              Admin / Administrator   emails an invite
+list_accounts             Staff / Admin     real staff/member rows (Staff read
+                                             access is for the dashboard stats)
+set_account_status        Admin / Administrator   active/suspended/deactivated
+account_applications      Staff / Admin     buyer/seller applications, any status (returns
                                              Pending/Approved/Rejected in one call)
 verify_account            Staff / Admin     approves; emails account_approved_login if the
                                              account already set its password, else mints a
-                                             set-password link + emails account_approved (2.2)
+                                             set-password link + emails account_approved
 reject_account            Staff / Admin     rejects with a reason + emails account_rejected
-                                             (Story 2.2)
 ========================  ================  ===================================
 
 Native Frappe ``login`` / ``logout`` handle the session itself; the frontend calls

@@ -91,8 +91,8 @@ class TestBootstrapAccuracy(FrappeTestCase):
 		self.assertTrue(result["skipped"])
 
 		commodity_doc = frappe.get_doc("Commodity", TEST_COMMODITY_SHORT)
-		# Frappe Float fields default to 0.0, not None, when never set - not the "null" the
-		# original story text assumed; the field is simply untouched, which for a Float
+		# Frappe Float fields default to 0.0, not None, when never set - not null; the field is
+		# simply untouched, which for a Float
 		# means 0.0.
 		self.assertEqual(commodity_doc.mape_1_7d, 0.0)
 		self.assertEqual(commodity_doc.sample_size_1_7d, 0)

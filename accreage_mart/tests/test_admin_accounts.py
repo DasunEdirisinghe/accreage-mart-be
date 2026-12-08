@@ -53,7 +53,7 @@ class TestAdminAccounts(FrappeTestCase):
 			frappe.set_user("Administrator")
 
 	def test_list_accounts_allows_staff_read(self):
-		# Story 2.3: the shared /admin dashboard stat cards call this as Staff too,
+		# The shared /admin dashboard stat cards call this as Staff too,
 		# not just Admin — read access only, set_account_status stays Admin-only.
 		frappe.set_user(STAFF)
 		try:

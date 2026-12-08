@@ -2,7 +2,7 @@
 
 The frontend models one primary role per user (Buyer | Seller | Staff | Admin) plus a
 public/guest state. A user may hold several Frappe roles (everyone also carries
-``System Manager`` — see the epic notes), so ``get_primary_role`` collapses them to the
+``System Manager``), so ``get_primary_role`` collapses them to the
 single role the frontend routes on.
 """
 
@@ -87,8 +87,8 @@ def create_platform_user(
 	"""Create a System User carrying ``role`` + ``System Manager``.
 
 	Used by the registration and staff-provisioning endpoints. The account starts
-	disabled and in "invited" until the person sets a password via the emailed link
-	(Story 1.8). No welcome email is sent here.
+	disabled and in "invited" until the person sets a password via the emailed link.
+	No welcome email is sent here.
 	"""
 	if role not in PLATFORM_ROLES:
 		frappe.throw(_("Unknown role: {0}").format(role))

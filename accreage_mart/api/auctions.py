@@ -1,4 +1,4 @@
-"""Whitelisted bidding and auction-lifecycle endpoints (Epic 07, Stories 7.1-7.2).
+"""Whitelisted bidding and auction-lifecycle endpoints.
 
 Referenced from the frontend as ``accreage_mart.api.auctions.<fn>``.
 
@@ -32,7 +32,7 @@ never both pass the "exceeds current highest" check against the same stale value
 ``close_expired_auctions`` runs every minute (see ``hooks.py``'s ``scheduler_events``), closing
 every live auction past its ``end_time``. It is idempotent: an auction whose seller has already
 been sent its closing notification (``auction_sold``/``auction_ended_no_bids``) is skipped on a
-later run. With a winner, closing also creates the winner's ``confirmed`` order (Epic 08, D8) through
+later run. With a winner, closing also creates the winner's ``confirmed`` order through
 ``api.orders.create_auction_order`` - itself idempotent, one order per auction.
 """
 
@@ -235,7 +235,7 @@ def _notify_outbid(listing, auction, outbid_user: str, new_amount) -> None:
 		frappe.log_error(title="Auction outbid notification failed")
 
 
-# -- review / cancel (Story 7.2) ------------------------------------------------------------------
+# -- review / cancel ------------------------------------------------------------------------------
 
 
 @frappe.whitelist(methods=["POST"])
@@ -374,7 +374,7 @@ def _notify_cancelled(listing, auction, reason: str) -> None:
 			frappe.log_error(title="Auction cancelled notification failed")
 
 
-# -- scheduled closing (Story 7.2) ----------------------------------------------------------------
+# -- scheduled closing ----------------------------------------------------------------------------
 
 
 def close_expired_auctions() -> None:
@@ -410,7 +410,7 @@ def _close_one(auction_name: str) -> None:
 	listing = _listing_of(auction_name)
 	highest = _highest_bid(auction_name)
 	if highest:
-		# D8 (Epic 08) - the winner's confirmed order first (idempotent: one order per auction), so a
+		# The winner's confirmed order first (idempotent: one order per auction), so a
 		# failed notification below never leaves a closed auction without its order.
 		from accreage_mart.api.orders import create_auction_order
 
@@ -499,7 +499,7 @@ def _notify_closed_no_bids(listing, auction) -> None:
 		frappe.log_error(title="Auction ended-no-bids notification failed")
 
 
-# -- listing endpoints for the frontend (Story 7.3) -----------------------------------------------
+# -- listing endpoints for the frontend -----------------------------------------------------------
 
 
 @frappe.whitelist()

@@ -1,7 +1,7 @@
 """Account creation for the three onboarding paths.
 
 Buyer and seller sign themselves up; staff/admin are provisioned by an admin. All
-three create a disabled "invited" User and email a set-password link (Story 1.8).
+three create a disabled "invited" User and email a set-password link.
 """
 
 import frappe

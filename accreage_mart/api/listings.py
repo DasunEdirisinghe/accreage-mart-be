@@ -1,4 +1,4 @@
-"""Whitelisted seller write endpoints for listings (Epic 04, Story 4.2).
+"""Whitelisted seller write endpoints for listings.
 
 Referenced from the frontend as ``accreage_mart.api.listings.<fn>``.
 
@@ -22,13 +22,13 @@ duplicate_listing          owner             new listing from an Archived one
 update_stock               owner             Direct only; one low-stock email when it crosses
 =========================  ================  ===================================================
 
-D16 (Epic 08): ``create_listing``, ``duplicate_listing`` and ``resubmit_listing`` are refused until the
+``create_listing``, ``duplicate_listing`` and ``resubmit_listing`` are refused until the
 seller has saved all four bank details ("Add your bank details first, so buyers can pay you."). The
 other actions keep working without them.
 
 Sellers never delete listings and never set status directly: every status change here runs inside
 ``system_write`` after the ownership and state checks. Review decisions (approve / reject /
-suspend) are Story 4.4.
+suspend) live in ``api/listing_review.py``.
 """
 
 from contextlib import nullcontext
@@ -148,7 +148,7 @@ BANK_DETAILS_REQUIRED = "Add your bank details first, so buyers can pay you."
 
 
 def _require_bank_details(profile: str) -> None:
-	"""D16 (Epic 08) - a seller can't put goods on sale (create, duplicate or resubmit a listing)
+	"""A seller can't put goods on sale (create, duplicate or resubmit a listing)
 	until all four bank fields are saved: buyers pay the seller directly."""
 	from accreage_mart.utils.order import has_bank_details
 

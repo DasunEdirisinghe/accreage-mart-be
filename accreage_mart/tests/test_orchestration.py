@@ -107,7 +107,7 @@ class TestOrchestration(FrappeTestCase):
 		log = frappe.get_doc("Price Ingestion Log", NOT_FOUND_DATE.isoformat())
 		self.assertEqual(log.status, "not_found")
 
-	# -- per-commodity refresh failure (Story 3.7) is logged, identifiable by commodity name --
+	# -- per-commodity refresh failure is logged, identifiable by commodity name --
 
 	def test_per_commodity_refresh_failure_logs_with_commodity_name(self):
 		def fake_refresh(commodity):

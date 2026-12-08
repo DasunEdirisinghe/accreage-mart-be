@@ -1,4 +1,4 @@
-// Story 3.1: shows which other Category docs already share the selected commodity,
+// Shows which other Category docs already share the selected commodity,
 // so staff can see the fan-out before linking another one.
 
 frappe.ui.form.on("Category", {

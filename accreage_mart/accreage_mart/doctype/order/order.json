@@ -227,7 +227,7 @@
    "label": "Paid On"
   },
   {
-   "description": "Set when staff approve the payment of an order flagged for staff review (D13). Never changes once set.",
+   "description": "Set when staff approve the payment of an order flagged for staff review. Never changes once set.",
    "fieldname": "staff_payment_approved_by",
    "fieldtype": "Link",
    "label": "Staff Payment Approved By",
@@ -272,7 +272,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-11-26 12:00:00.000000",
+ "modified": "2026-12-08 18:09:37.154546",
  "modified_by": "Administrator",
  "module": "Accreage Mart",
  "name": "Order",

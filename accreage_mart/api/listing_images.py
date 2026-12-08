@@ -1,4 +1,4 @@
-"""Whitelisted listing image endpoints (Epic 04, Story 4.5).
+"""Whitelisted listing image endpoints.
 
 Referenced from the frontend as ``accreage_mart.api.listing_images.<fn>``.
 

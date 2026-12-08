@@ -81,7 +81,7 @@ def _close_out_realized_predictions(commodity: str):
 def _rescore_rolling_mape(commodity: str):
 	"""Recomputes each horizon bucket's median MAPE from its trailing TRAILING_WINDOW
 	Forecast Accuracy Log rows. A bucket with zero rows is left untouched (not reset to 0) -
-	only Story 3.6's bootstrap or an earlier run's score should ever occupy it."""
+	only the bootstrap or an earlier run's score should ever occupy it."""
 	updates = {}
 	for bucket_name, day_range in HORIZON_BUCKETS.items():
 		rows = frappe.get_all(
@@ -105,7 +105,7 @@ def _rescore_rolling_mape(commodity: str):
 def _regenerate_forecast(commodity: str):
 	"""Refits Prophet on the commodity's full history and wholesale-overwrites its 30-day
 	Price Forecast. Does nothing if there isn't enough history to fit anything meaningful yet
-	(the same commodity may still be waiting on Story 3.6's bootstrap, or be brand new)."""
+	(the same commodity may still be waiting on the bootstrap, or be brand new)."""
 	rows = frappe.get_all(
 		"Commodity Price Record",
 		filters={"commodity": commodity},

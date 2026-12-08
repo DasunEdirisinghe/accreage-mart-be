@@ -8,9 +8,9 @@ and the read APIs always read Commodity Price Record directly, never this file.
 
 Invoked two ways:
   - Once for every commodity as the last step of the one-off bootstrap sequence, right after
-	the Story 3.2 backfill and Story 3.6 bootstrap accuracy:
+	the historical backfill and bootstrap accuracy:
 		bench --site <site> execute accreage_mart.pricing.csv_mirror.generate_all
-  - Again from each day's refresh (Story 3.7's refresh_commodity_forecast), to keep it current.
+  - Again from each day's refresh (refresh_commodity_forecast), to keep it current.
 """
 
 import csv
@@ -114,8 +114,8 @@ def generate_all(commodities=None) -> dict:
 	every commodity's full 2024-to-today CSV immediately, not a day later.
 
 	commodities is normally looked up from the DB; tests pass an explicit list instead, so a
-	test run never touches the real 65-commodity dataset's files (same pattern as Story 3.6's
-	bootstrap_all and Story 3.7's refresh_price_forecasts)."""
+	test run never touches the real 65-commodity dataset's files (same pattern as
+	bootstrap_all and refresh_price_forecasts)."""
 	if commodities is None:
 		commodities = frappe.get_all("Commodity", filters={"is_active": 1}, pluck="name")
 

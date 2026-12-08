@@ -55,7 +55,7 @@ class TestPriceForecastDoctype(FrappeTestCase):
 			self._make_forecast_doc().insert(ignore_permissions=True)
 
 	def test_correct_update_pattern_replaces_forecast_days_in_place(self):
-		# The intended usage (Story 3.7): load the existing doc and overwrite its child
+		# The intended usage: load the existing doc and overwrite its child
 		# table, rather than trying to insert a second Price Forecast for the commodity.
 		self._make_forecast_doc(base_price=100.0).insert(ignore_permissions=True)
 

@@ -101,7 +101,7 @@
   },
   {
    "default": "0",
-   "description": "Number of realized predictions the 1-7d MAPE is based on. Informational only as of epic 05 - no longer consulted by get_price_suggestion's gating, which is MAPE-only.",
+   "description": "Number of realized predictions the 1-7d MAPE is based on. Informational only - not consulted by get_price_suggestion's gating, which is MAPE-only.",
    "fieldname": "sample_size_1_7d",
    "fieldtype": "Int",
    "label": "Sample Size 1-7d",
@@ -130,7 +130,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-12 00:00:00.000000",
+ "modified": "2026-12-08 18:09:37.154546",
  "modified_by": "Administrator",
  "module": "Accreage Mart",
  "name": "Commodity",

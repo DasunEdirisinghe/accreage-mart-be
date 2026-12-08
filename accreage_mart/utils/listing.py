@@ -1,9 +1,9 @@
-"""Shared constants, access rules and helpers for the Listing / Auction DocTypes (Epic 04).
+"""Shared constants, access rules and helpers for the Listing / Auction DocTypes.
 
 Every platform user also carries the ``System Manager`` role (see ``utils/profile.py``), so DocType
 permission rows alone cannot keep a seller away from another seller's listing, or from the
 status field. The controllers and the ``has_permission`` / ``permission_query_conditions`` hooks in
-this module enforce those rules instead. The whitelisted API (Stories 4.2+) wraps its own writes in
+this module enforce those rules instead. The whitelisted API wraps its own writes in
 :func:`system_write` to set system-managed fields (status, review fields, AI snapshots).
 """
 

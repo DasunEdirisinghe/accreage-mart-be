@@ -1,10 +1,9 @@
 """Bootstrap accuracy evaluation: seeds each commodity's initial per-horizon MAPE via the
-interim report's own rolling-origin cross-validation protocol (Section 3.1.3) - 6 cutoffs, 45
+same rolling-origin cross-validation protocol used to validate the model - 6 cutoffs, 45
 days apart, each fitting on data up to the cutoff and forecasting 30 days ahead - so accuracy
-numbers exist from day one instead of a 20-30 day cold start on the daily self-scoring loop
-(Story 3.7).
+numbers exist from day one instead of a 20-30 day cold start on the daily self-scoring loop.
 
-Run once, after the Story 3.2 backfill, via bench execute:
+Run once, after the historical backfill, via bench execute:
 	bench --site <site> execute accreage_mart.pricing.evaluation.bootstrap_all
 
 Not scheduled. Expect this to take a while for all 65 commodities (up to 6 Prophet fits each).

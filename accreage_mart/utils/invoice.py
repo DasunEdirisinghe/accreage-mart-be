@@ -1,11 +1,11 @@
-"""Order invoices (Epic 08, Story 8.4 - REQ-9).
+"""Order invoices.
 
 When an order reaches ``completed`` it gets an invoice number (``INV-.YYYY.-.#####``) and, exactly
 once, a PDF rendered from the app's ``Order Invoice`` Print Format, stored as a private File attached
 to the Order (``invoice_file``). Frappe's File permission then defers to the Order's
 ``has_permission`` hook, so only the buyer, the seller and staff can open it.
 
-Phase 1: no tax lines, no logo.
+No tax lines or logo.
 """
 
 import frappe

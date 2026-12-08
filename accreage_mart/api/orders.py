@@ -1,9 +1,9 @@
-"""Whitelisted order endpoints (Epic 08).
+"""Whitelisted order endpoints.
 
 Referenced from the frontend as ``accreage_mart.api.orders.<fn>``. Status rules live in
 ``accreage_mart/utils/order.py``; every write here runs inside ``lu.system_write()``.
 
-Guard matrix (Story 8.1)
+Guard matrix
 ------------------------
 =====================  ===============================  ==============================================
 Endpoint               Caller                           Notes
@@ -24,10 +24,10 @@ get_my_bank_details    Verified seller                  the caller's own Seller 
 update_my_bank_details Verified seller                  all four fields required
 =====================  ===============================  ==============================================
 
-Guard matrix (Story 8.2)
+Guard matrix
 ------------------------
 Every write below locks the Order row (``for update``) first, and a buyer/seller action is refused once
-``status_deadline`` has passed (D14; staff are not on the clock).
+``status_deadline`` has passed (staff are not on the clock).
 
 ==================================  ==================  ===============================================
 Endpoint                            Caller              Notes
@@ -41,8 +41,8 @@ respond_to_offer                    buyer / seller      negotiating only; only t
                                                         cancelled
 confirm_order / decline_order       seller              pending_confirmation only; confirm needs bank
                                                         details and returns the stock impact
-get_stock_impact                    seller / staff      informational, never blocks (D11)
-cancel_order                        buyer / seller /    D5 + D13 via ``utils.order.cancel_refusal``;
+get_stock_impact                    seller / staff      informational, never blocks
+cancel_order                        buyer / seller /    rules in ``utils.order.cancel_refusal``;
                                     staff               reason required for seller and staff
 request_cancellation                buyer               confirmed, no slip ever submitted, reason
 resolve_cancellation_request        seller              accept (cancels) / refuse the buyer's request
@@ -51,7 +51,7 @@ request_staff_cancellation          seller              confirmed after a reject
 resolve_staff_cancellation_request  staff / admin       cancel / refuse the seller's request, reason
 ==================================  ==================  ===============================================
 
-Guard matrix (Story 8.3)
+Guard matrix
 ------------------------
 =======================  ==================  ==================================================
 Endpoint                 Caller              Notes
@@ -64,15 +64,15 @@ upload_payment_proof     buyer               confirmed only, before the deadline
 review_payment_proof     seller / staff      the Submitted slip of a payment_review order; first
                                              decision wins ("Already reviewed"). reject needs a
                                              category + reason -> confirmed, fresh 72 h; approve
-                                             -> paid, stock - quantity floored at 0 (D11)
-approve_flagged_payment  staff / admin       confirmed + needs_staff_review (D13): staff decide
+                                             -> paid, stock - quantity floored at 0
+approve_flagged_payment  staff / admin       confirmed + needs_staff_review: staff decide
                                              the payment arrived -> paid, same stock rule;
                                              reason required
 list_pending_proofs      staff / admin       the payments queue, oldest first
 get_order_stats          seller / staff      counts by status + sales; seller scope or platform
 =======================  ==================  ==================================================
 
-Guard matrix (Story 8.4)
+Guard matrix
 ------------------------
 =================  ======================  ==============================================================
 Endpoint           Caller                  Notes
@@ -85,14 +85,14 @@ get_invoice        buyer / seller / staff  completed only; downloads the PDF (ma
                                            render at completion failed)
 =================  ======================  ==============================================================
 
-Timers and auction-win orders (Story 8.5)
+Timers and auction-win orders
 -----------------------------------------
 ``enforce_order_timers`` (scheduler, every 5 minutes) applies each expired deadline once, under the
 Order row lock: 48 h pending_confirmation / open offer -> cancelled (offer Expired); 72 h confirmed ->
-cancelled if no slip was ever submitted, else ``needs_staff_review`` + staff, buyer and seller notified
-(D13); 7 days delivered -> completed with the invoice. ``create_auction_order`` (called by
+cancelled if no slip was ever submitted, else ``needs_staff_review`` + staff, buyer and seller notified;
+7 days delivered -> completed with the invoice. ``create_auction_order`` (called by
 ``api.auctions._close_one``) makes the winner's confirmed order - full lot, winning bid, one per
-auction. An order whose seller has no bank details gets no payment clock (D16) until
+auction. An order whose seller has no bank details gets no payment clock until
 ``update_my_bank_details`` starts it (``start_pending_payment_clocks``).
 
 ``complete_order(doc, actor)`` is the shared completion step (buyer confirm, and the 8.5 auto-complete
@@ -100,7 +100,7 @@ with actor ``system``).
 
 Every order payload carries ``status_deadline``, ``action_by`` (buyer / seller / staff / none) and
 ``on_expiry`` (cancel / staff_review / auto_complete / null) so both parties can show the same
-countdown (D14).
+countdown.
 """
 
 import uuid
@@ -398,7 +398,7 @@ PROOF_FIELDS = (
 def _proof_payload(row, order) -> dict:
 	"""One slip as the parties see it: ``reviewer_role`` (seller / staff) instead of the reviewer's
 	user id, and ``amount_matches`` so the reviewer sees a paid amount that differs from the
-	order total (highlighted, never blocked - D10)."""
+	order total (highlighted, never blocked)."""
 	data = {field: row.get(field) for field in PROOF_FIELDS}
 	data["reviewer_role"] = ou.reviewer_role(row, order)
 	data.pop("reviewed_by")
@@ -423,7 +423,7 @@ def _order_detail(order, viewer: str) -> dict:
 	data["offers"] = _offers(order.name)
 	data["payment_proofs"] = _payment_proofs(order)
 
-	# D10 - the buyer sees where to pay once the price is locked; never before, never publicly.
+	# The buyer sees where to pay once the price is locked; never before, never publicly.
 	locked = order.status in ou.PRICE_LOCKED_STATUSES
 	has_bank = ou.has_bank_details(order.seller)
 	data["seller_bank_details"] = ou.bank_details_of(order.seller) if locked and has_bank else None
@@ -515,7 +515,7 @@ def list_all_orders(status=None, page: int = 1, page_size: int = mk.DEFAULT_PAGE
 	return _list({}, status, page, page_size, frappe.session.user)
 
 
-# -- seller bank details (D10) ---------------------------------------------------------------------
+# -- seller bank details ---------------------------------------------------------------------------
 
 
 def _bank_payload(profile: str) -> dict:
@@ -562,7 +562,7 @@ def update_my_bank_details(bank_name: str, bank_branch: str, account_name: str, 
 	return _bank_payload(profile)
 
 
-# -- shared guards for party actions (Story 8.2) ---------------------------------------------------
+# -- shared guards for party actions ---------------------------------------------------------------
 
 REASON_MAX = 1000
 PARTY_OF = {ou.BUYER: ou.PARTY_BUYER, ou.SELLER: ou.PARTY_SELLER}
@@ -598,7 +598,7 @@ def _require_status(order, *statuses: str) -> None:
 
 
 def _party_deadline(order, actor: str) -> None:
-	"""D14 - a buyer or seller can't act once the step's deadline has passed, even if the
+	"""A buyer or seller can't act once the step's deadline has passed, even if the
 	scheduled job hasn't processed the order yet. Staff are not on the clock."""
 	if actor in (ou.BUYER, ou.SELLER):
 		ou.assert_before_deadline(order)
@@ -615,7 +615,7 @@ def _reason(reason: str | None, *, required: bool, label: str = "a reason") -> s
 
 def payment_deadline(seller_profile: str, now):
 	"""The 72 h payment clock for a freshly ``confirmed`` order - or None while the seller has no
-	bank details (D16: only auction-win orders can get there; the clock starts in
+	bank details (only auction-win orders can get there; the clock starts in
 	``update_my_bank_details``)."""
 	return ou.deadline_for(ou.CONFIRMED, now) if ou.has_bank_details(seller_profile) else None
 
@@ -659,7 +659,7 @@ def _close_open_offers(order_name: str, outcome: str) -> None:
 
 
 def _confirm(order, unit_price: float, now) -> None:
-	"""Lock the price and start the 72 h payment clock (REQ-12, D4)."""
+	"""Lock the price and start the 72 h payment clock."""
 	order.agreed_unit_price = unit_price
 	order.total_price = flt(order.quantity) * unit_price
 	order.status = ou.CONFIRMED
@@ -682,14 +682,14 @@ def _cancel(order, by_user: str, reason: str) -> None:
 
 
 def _with_stock_impact(order, user: str) -> dict:
-	"""The order payload plus the D11 stock-impact figures for the seller / staff (None for
+	"""The order payload plus the stock-impact figures for the seller / staff (None for
 	the buyer - stock held by other buyers' orders is the seller's business)."""
 	data = _order_detail(order, user)
 	data["stock_impact"] = ou.stock_impact(order) if data["viewer_role"] in (ou.SELLER, ou.STAFF) else None
 	return data
 
 
-# -- negotiation (D1, D2) --------------------------------------------------------------------------
+# -- negotiation -----------------------------------------------------------------------------------
 
 ACCEPT = "accept"
 COUNTER = "counter"
@@ -796,7 +796,7 @@ def respond_to_offer(order: str, action: str, price: float | None = None, reason
 @frappe.whitelist(methods=["POST"])
 def confirm_order(order: str) -> dict:
 	"""The seller accepts a listed-price order: the price locks and the buyer's 72 h payment
-	clock starts. Needs the seller's bank details. Returns the stock-impact figures (D11)."""
+	clock starts. Needs the seller's bank details. Returns the stock-impact figures."""
 	doc = _lock_order(order)
 	_actor(doc, (ou.SELLER,), _("Only the seller can confirm this order."))
 	_require_status(doc, ou.PENDING_CONFIRMATION)
@@ -830,18 +830,18 @@ def decline_order(order: str, reason: str | None = None) -> dict:
 def get_stock_impact(order: str) -> dict:
 	"""Stock now, stock held by the listing's other price-agreed orders, this order's quantity and
 	the projected stock once all of them are paid - for the seller (or staff) before they commit
-	stock (D11). Informational only: nothing is ever blocked on it."""
+	stock. Informational only: nothing is ever blocked on it."""
 	doc = _get_order_doc(order)
 	_actor(doc, (ou.SELLER, ou.STAFF), _("Only the seller can see the stock impact."))
 	return ou.stock_impact(doc)
 
 
-# -- cancellation (D5, D13) ------------------------------------------------------------------------
+# -- cancellation ----------------------------------------------------------------------------------
 
 
 @frappe.whitelist(methods=["POST"])
 def cancel_order(order: str, reason: str | None = None) -> dict:
-	"""Cancel an order, following D5 + D13:
+	"""Cancel an order, following these rules:
 
 	- before the price is agreed: the buyer freely; the seller or staff with a reason;
 	- ``confirmed`` with no slip ever submitted: the seller or staff with a reason (the buyer sends a
@@ -867,7 +867,7 @@ def cancel_order(order: str, reason: str | None = None) -> dict:
 @frappe.whitelist(methods=["POST"])
 def request_cancellation(order: str, reason: str) -> dict:
 	"""The buyer asks the seller to cancel a ``confirmed`` order on which no payment slip was
-	ever submitted (D5). The order stays as it is until the seller answers."""
+	ever submitted. The order stays as it is until the seller answers."""
 	doc = _lock_order(order)
 	_actor(doc, (ou.BUYER,), _("Only the buyer can ask to cancel this order."))
 	if doc.status in (ou.PENDING_CONFIRMATION, ou.NEGOTIATING):
@@ -922,7 +922,7 @@ def resolve_cancellation_request(order: str, decision: str, reason: str | None =
 
 @frappe.whitelist(methods=["POST"])
 def request_staff_cancellation(order: str, reason: str) -> dict:
-	"""After a rejected payment slip the seller can't cancel on their own (D13); they ask staff,
+	"""After a rejected payment slip the seller can't cancel on their own; they ask staff,
 	with a reason. Staff and the buyer are notified."""
 	doc = _lock_order(order)
 	_actor(doc, (ou.SELLER,), _("Only the seller can ask staff to cancel this order."))
@@ -971,7 +971,7 @@ def resolve_staff_cancellation_request(order: str, decision: str, reason: str) -
 	return _order_detail(doc, user)
 
 
-# -- notifications (Story 8.2) ---------------------------------------------------------------------
+# -- notifications ---------------------------------------------------------------------------------
 
 STAFF_DISPLAY_NAME = "Accreage Mart staff"
 
@@ -1243,7 +1243,7 @@ def _notify_staff_cancel_request_refused(order, reason: str) -> None:
 	)
 
 
-# -- payment proof upload and review (Story 8.3) ---------------------------------------------------
+# -- payment proof upload and review ---------------------------------------------------------------
 
 SLIP_FIELD = "file"
 APPROVE = "approve"
@@ -1261,7 +1261,7 @@ def _uploaded_slip() -> bytes:
 
 
 def _payment_details(order, amount_paid, paid_on, paid_from_bank, transfer_reference, note) -> dict:
-	"""The details the buyer types next to the slip (D10), checked and trimmed."""
+	"""The details the buyer types next to the slip, checked and trimmed."""
 	amount = flt(amount_paid, 2)
 	if amount <= 0:
 		frappe.throw(_("Enter the amount you paid."))
@@ -1316,7 +1316,7 @@ def upload_payment_proof(
 		frappe.throw(_("Your payment slip is already waiting for review."))
 	_require_status(doc, ou.CONFIRMED)
 	if not doc.needs_staff_review:
-		# A flagged order (D13) has no clock any more: the buyer may still send a new slip.
+		# A flagged order has no clock any more: the buyer may still send a new slip.
 		_party_deadline(doc, ou.BUYER)
 	details = _payment_details(doc, amount_paid, paid_on, paid_from_bank, transfer_reference, note)
 	content = _uploaded_slip()
@@ -1347,7 +1347,7 @@ def upload_payment_proof(
 		# Attached to the proof, the private file is readable exactly by who may read the proof
 		# (Frappe's File permission defers to the attached document). Frappe also lets a File's
 		# owner write/delete it whatever the attached document says, so the slip is owned by the
-		# system, never the buyer (D13). insert() always stamps the session user, hence here.
+		# system, never the buyer. insert() always stamps the session user, hence here.
 		frappe.db.set_value(
 			"File",
 			file.name,
@@ -1361,7 +1361,7 @@ def upload_payment_proof(
 		)
 		doc.status = ou.PAYMENT_REVIEW
 		doc.status_deadline = None
-		doc.has_submitted_proof = 1  # never cleared (D13)
+		doc.has_submitted_proof = 1  # never cleared
 		doc.needs_staff_review = 0
 		# A pending buyer cancellation request is moot once a slip is in. A seller's request to
 		# staff stays: staff still see it if this slip is rejected too.
@@ -1384,7 +1384,7 @@ def _reject_category(value: str | None) -> str:
 def _mark_paid(order, now) -> dict:
 	"""Move a locked order to ``paid`` and take its quantity off the listing's stock under the
 	Listing row lock (Order row first, then Listing - the same order as accept). Stock is floored
-	at 0 and never blocks the approval (D11). Returns the stock change for the response."""
+	at 0 and never blocks the approval. Returns the stock change for the response."""
 	listing = _lock_listing(order.listing)
 	before = flt(listing.quantity_available)
 	after, shortfall = ou.stock_after_payment(before, order.quantity)
@@ -1436,13 +1436,13 @@ def _paid_payload(order, user: str, stock_update: dict | None) -> dict:
 def review_payment_proof(
 	proof: str, decision: str, reject_category: str | None = None, reject_reason: str | None = None
 ) -> dict:
-	"""The seller (or staff, as a fallback) approves or rejects the waiting slip (D6). The first
+	"""The seller (or staff, as a fallback) approves or rejects the waiting slip. The first
 	decision wins: both reviewers lock the order row, and the second sees "Already reviewed".
 
 	- ``reject`` needs ``reject_category`` (see ``REJECT_CATEGORIES``) and ``reject_reason``; the
 	  order goes back to ``confirmed`` with a fresh 72 h for a new slip.
 	- ``approve`` moves the order to ``paid`` and takes its quantity off the listing's stock,
-	  floored at 0; the response's ``stock_update`` reports any shortfall (D11).
+	  floored at 0; the response's ``stock_update`` reports any shortfall.
 	"""
 	decision = (decision or "").strip().lower()
 	if decision not in (APPROVE, REJECT):
@@ -1496,7 +1496,7 @@ def review_payment_proof(
 
 @frappe.whitelist(methods=["POST"])
 def approve_flagged_payment(order: str, reason: str) -> dict:
-	"""D13 - a rejected slip was not replaced within 72 h, so the order is flagged for staff.
+	"""A rejected slip was not replaced within 72 h, so the order is flagged for staff.
 	Staff who find the payment did arrive approve it here: the order moves to ``paid`` with the
 	same stock rule as a slip approval. A reason is required; it is stored on the order
 	(``staff_payment_approved_by`` / ``staff_payment_approval_reason``, unchangeable once set) and sent
@@ -1519,7 +1519,7 @@ def approve_flagged_payment(order: str, reason: str) -> dict:
 	return _paid_payload(doc, user, stock_update)
 
 
-# -- staff payments queue (Story 8.3, used by 8.8) -------------------------------------------------
+# -- staff payments queue --------------------------------------------------------------------------
 
 QUEUE_LIMIT = 100
 QUEUE_LIMIT_MAX = 500
@@ -1555,8 +1555,8 @@ def _queue_orders(filters: dict, limit: int, viewer: str) -> dict:
 def list_pending_proofs(limit: int = QUEUE_LIMIT) -> dict:
 	"""The staff payments queue, oldest first:
 
-	- ``awaiting_review`` - slips waiting for a decision (staff may review them, D6);
-	- ``needs_staff_review`` - confirmed orders whose rejected slip was not replaced in time (D13):
+	- ``awaiting_review`` - slips waiting for a decision (staff may review them);
+	- ``needs_staff_review`` - confirmed orders whose rejected slip was not replaced in time:
 	  ``approve_flagged_payment`` or ``cancel_order``;
 	- ``staff_cancel_requests`` - sellers asking staff to cancel after a rejected slip:
 	  ``resolve_staff_cancellation_request``.
@@ -1601,7 +1601,7 @@ def list_pending_proofs(limit: int = QUEUE_LIMIT) -> dict:
 	}
 
 
-# -- order stats (D12) -----------------------------------------------------------------------------
+# -- order stats -----------------------------------------------------------------------------------
 
 SCOPE_SELLER = "seller"
 SCOPE_PLATFORM = "platform"
@@ -1610,7 +1610,7 @@ SALE_STATUSES = (ou.PAID, ou.DELIVERED, ou.COMPLETED)  # payment approved
 
 @frappe.whitelist()
 def get_order_stats(scope: str | None = None) -> dict:
-	"""Order counts by status and sales figures (D12). ``scope`` is ``seller`` (orders on the
+	"""Order counts by status and sales figures. ``scope`` is ``seller`` (orders on the
 	caller's listings) or ``platform`` (every order, staff only); by default staff get the platform
 	and sellers their own.
 
@@ -1657,7 +1657,7 @@ def get_order_stats(scope: str | None = None) -> dict:
 	}
 
 
-# -- notifications (Story 8.3) ---------------------------------------------------------------------
+# -- notifications ---------------------------------------------------------------------------------
 
 
 def _slip_summary(proof, order) -> str:
@@ -1766,7 +1766,7 @@ def _notify_payment_approved(order, actor: str, reason: str | None = None) -> No
 		)
 
 
-# -- delivery, completion and invoice (Story 8.4) --------------------------------------------------
+# -- delivery, completion and invoice --------------------------------------------------------------
 
 
 @frappe.whitelist(methods=["POST"])
@@ -1808,7 +1808,7 @@ def confirm_received(order: str) -> dict:
 def complete_order(doc, actor: str) -> None:
 	"""Move a row-locked ``delivered`` order to ``completed`` and make its invoice.
 
-	``actor`` is ``buyer`` (confirm_received) or ``system`` (the 7-day auto-complete, Story 8.5 - it
+	``actor`` is ``buyer`` (confirm_received) or ``system`` (the 7-day auto-complete, which
 	should lock the order with ``_lock_order`` and re-check the status/deadline first). Commits.
 
 	The status change and the invoice number commit together. The PDF is rendered right after, in
@@ -1869,7 +1869,7 @@ def get_invoice(order: str):
 	frappe.local.response.content_type = "application/pdf"
 
 
-# -- notifications (Story 8.4) ---------------------------------------------------------------------
+# -- notifications ---------------------------------------------------------------------------------
 
 
 def _notify_delivered(order) -> None:
@@ -1929,7 +1929,7 @@ def _notify_completed(order, actor: str) -> None:
 	)
 
 
-# -- timers and auction-win orders (Story 8.5) -----------------------------------------------------
+# -- timers and auction-win orders -----------------------------------------------------------------
 
 # Statuses that carry a timer the job enforces (payment_review and paid never do).
 TIMED_STATUSES = (ou.PENDING_CONFIRMATION, ou.NEGOTIATING, ou.CONFIRMED, ou.DELIVERED)
@@ -1937,17 +1937,17 @@ TIMED_STATUSES = (ou.PENDING_CONFIRMATION, ou.NEGOTIATING, ou.CONFIRMED, ou.DELI
 
 def enforce_order_timers() -> None:
 	"""Scheduled every 5 minutes (see ``hooks.py``). One pass over every order whose
-	``status_deadline`` has passed (D4, D13, D14):
+	``status_deadline`` has passed:
 
 	- ``pending_confirmation`` / ``negotiating`` past 48 h -> cancelled (an open offer -> Expired);
 	- ``confirmed`` past 72 h -> cancelled if no slip was ever submitted, otherwise flagged
-	  ``needs_staff_review`` (no clock any more; staff approve a payment or cancel) - D13;
+	  ``needs_staff_review`` (no clock any more; staff approve a payment or cancel);
 	- ``delivered`` past 7 days -> completed with its invoice.
 
 	Idempotent: each order is handled under its row lock after re-checking status and deadline, and
 	every outcome clears or replaces the deadline, so a re-run (or an overlapping run) finds nothing to
-	do. An order with no deadline (e.g. an auction-win order waiting for the seller's bank details,
-	D16) is never touched. One order's failure is logged and never stops the others."""
+	do. An order with no deadline (e.g. an auction-win order waiting for the seller's bank details)
+	is never touched. One order's failure is logged and never stops the others."""
 	names = frappe.get_all(
 		"Order",
 		filters={"status": ["in", TIMED_STATUSES], "status_deadline": ["<", now_datetime()]},
@@ -2010,11 +2010,11 @@ def _expiry_reason(order) -> str:
 
 
 def create_auction_order(auction_name: str, winner: str, amount: float):
-	"""D8 - the winner's ``confirmed`` order when an auction closes: the full lot (the listing's
+	"""The winner's ``confirmed`` order when an auction closes: the full lot (the listing's
 	``quantity_available`` at close), the winning bid as the unit price, ``source = Auction``.
 
 	Idempotent: the Auction row is locked and an existing order for it is returned instead of a
-	second one. Without the seller's bank details the order gets no payment clock (D16).
+	second one. Without the seller's bank details the order gets no payment clock.
 	Returns ``(order, created)``. Commits."""
 	frappe.get_doc("Auction", auction_name, for_update=True)  # serialise overlapping closers
 	existing = frappe.db.get_value("Order", {"auction": auction_name}, "name")
@@ -2054,7 +2054,7 @@ def create_auction_order(auction_name: str, winner: str, amount: float):
 
 
 def start_pending_payment_clocks(seller_profile: str) -> list[str]:
-	"""D16 - the seller just saved complete bank details: every ``confirmed`` order of theirs that was
+	"""The seller just saved complete bank details: every ``confirmed`` order of theirs that was
 	waiting for them (no deadline, not flagged for staff) gets its 72 h payment clock now, and each
 	buyer is told where to pay. Returns the order names. Commits per order."""
 	if not ou.has_bank_details(seller_profile):
@@ -2084,7 +2084,7 @@ def start_pending_payment_clocks(seller_profile: str) -> list[str]:
 	return started
 
 
-# -- notifications (Story 8.5) ---------------------------------------------------------------------
+# -- notifications ---------------------------------------------------------------------------------
 
 
 def _notify_expired(order, why: str) -> None:
@@ -2103,7 +2103,7 @@ def _notify_expired(order, why: str) -> None:
 
 
 def _notify_payment_flagged(order) -> None:
-	"""D13 - the payment time ran out after a rejected slip: staff, the buyer and the seller."""
+	"""The payment time ran out after a rejected slip: staff, the buyer and the seller."""
 	hours = ou.PAYMENT_HOURS
 	what = _what(order)
 	for user in ou.staff_users():
@@ -2141,7 +2141,7 @@ def _notify_payment_flagged(order) -> None:
 
 def _notify_auction_order(order) -> None:
 	"""The winner and the seller: the auction's order exists. Without the seller's bank details the
-	seller is asked to add them and the buyer is told the payment time starts once they do (D16)."""
+	seller is asked to add them and the buyer is told the payment time starts once they do."""
 	pending = not order.status_deadline
 	hours = ou.PAYMENT_HOURS
 	price = f"{_rs(order.agreed_unit_price)} per {order.unit}"
@@ -2185,7 +2185,7 @@ def _notify_auction_order(order) -> None:
 
 
 def _notify_payment_clock_started(order) -> None:
-	"""D16 - the buyer of a waiting auction order: where to pay, and the 72 h now running."""
+	"""The buyer of a waiting auction order: where to pay, and the 72 h now running."""
 	bank = ou.bank_details_of(order.seller)
 	name = _seller_display_name(order.seller)
 	where = (

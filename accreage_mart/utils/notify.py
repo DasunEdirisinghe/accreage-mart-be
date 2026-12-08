@@ -4,7 +4,7 @@ One business event -> one ``Notification Log`` row -> a per-channel delivery att
 each attempt logged as a ``Notification Delivery Log`` child row. Email sends for real
 via ``send_templated_email``; SMS has no sender yet and always logs ``Not Implemented``.
 
-Every future epic (Auctions, Orders, ...) calls ``notify()`` instead of hand-rolling its
+Every feature (auctions, orders, ...) calls ``notify()`` instead of hand-rolling its
 own sender — see ``accreage_mart/utils/listing_notify.py`` for the pattern this
 generalizes.
 """

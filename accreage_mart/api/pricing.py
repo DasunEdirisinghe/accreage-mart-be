@@ -7,33 +7,30 @@ Guard matrix
 ==============================  ================  ===================================
 Endpoint                        Caller            Notes
 ==============================  ================  ===================================
-get_price_suggestion             authenticated     category -> gated suggestion (Story 3.9;
-                                                    not called from anywhere in this epic -
-                                                    ready for a later, seller-facing epic)
+get_price_suggestion             authenticated     category -> gated suggestion
 get_price_history_and_forecast   authenticated     full history + forecast + accuracy,
-                                                    for ForecastChart (Story 3.9; same as above)
+                                                    for ForecastChart
 list_categories                  Staff/Admin       all Category rows, for /admin/categories
-                                                    (Story 3.15)
 upsert_category                  Staff/Admin       create (no name) or update (name given)
-                                                    a Category (Story 3.15)
+                                                    a Category
 delete_category                  Staff/Admin       removes a Category - allowed even when
-                                                    linked to a commodity (Story 3.15)
+                                                    linked to a commodity
 list_commodities                 Staff/Admin       read-only commodity list for the Category
-                                                    form's commodity picker (Story 3.15)
+                                                    form's commodity picker
 list_commodities_overview        Staff/Admin       richer commodity list (market, category,
                                                     is_active, last_evaluated_on, mape_1_7d)
-                                                    for /admin/commodities (Story 3.16)
+                                                    for /admin/commodities
 get_commodity                    Staff/Admin       one commodity's full fields + its forecast
-                                                    days, for /admin/commodities/[id] (Story
-                                                    3.16); view-only, reuses
+                                                    days, for /admin/commodities/[id];
+                                                    view-only, reuses
                                                     get_price_history_and_forecast internally
 set_commodity_active             Staff/Admin       flips Commodity.is_active - the one write
                                                     exception on the otherwise view-only
-                                                    /admin/commodities/[id] page (Story 5.2)
+                                                    /admin/commodities/[id] page
 get_price_suggestion_settings    Staff/Admin       the three horizon MAPE thresholds, for
-                                                    /admin/settings/pricing (Story 5.3)
+                                                    /admin/settings/pricing
 update_price_suggestion_settings Staff/Admin       saves the three horizon MAPE thresholds,
-                                                    validated to 0-100 (Story 5.3)
+                                                    validated to 0-100
 ==============================  ================  ===================================
 """
 
@@ -86,13 +83,12 @@ def get_price_suggestion(category: str) -> dict:
 	{"available": False, "reason": "no_commodity_linked"} for a Category with no commodity
 	link (or an unknown category name) - never an error, since this is called from a seller's
 	listing form. {"available": False, "reason": "disabled"} when the linked Commodity has
-	been turned off by staff (Story 5.2) - distinct from "no_commodity_linked" so the seller
+	been turned off by staff - distinct from "no_commodity_linked" so the seller
 	sees an accurate message rather than being told there's no price reference at all.
 
 	Otherwise: {"available": True, "commodity_name", "price_unit", "tiers": {"near", "mid",
 	"long"}, "forecast_days": [...]}. Each tier is "direct" | "unavailable" - gated purely on
-	that horizon's MAPE against its own threshold in Price Suggestion Settings (Story 5.1;
-	supersedes epic 03's sample-size floor and direct/range split).
+	that horizon's MAPE against its own threshold in Price Suggestion Settings.
 	``price_unit`` ("kg", "egg", "fruit"...) is what the forecast prices are per.
 	"""
 	_require_authenticated()
@@ -242,7 +238,7 @@ def list_commodities(search: str = None) -> list:
 
 @frappe.whitelist()
 def list_commodities_overview() -> list:
-	"""Every Commodity row's admin-list fields, for /admin/commodities (Story 3.16). Staff/Admin
+	"""Every Commodity row's admin-list fields, for /admin/commodities. Staff/Admin
 	only; this page and get_commodity below are both view-only - no create/edit/delete."""
 	registration.require_staff()
 	return frappe.get_all(
@@ -255,7 +251,7 @@ def list_commodities_overview() -> list:
 @frappe.whitelist()
 def get_commodity(name: str) -> dict:
 	"""One Commodity's full fields plus its current 30-day forecast, for
-	/admin/commodities/[id] (Story 3.16). Staff/Admin only, view-only. Reuses
+	/admin/commodities/[id]. Staff/Admin only, view-only. Reuses
 	get_price_history_and_forecast for the forecast_days query rather than duplicating it -
 	the history/accuracy parts of that result are discarded since this view doesn't use them."""
 	registration.require_staff()
@@ -285,7 +281,7 @@ def get_commodity(name: str) -> dict:
 @frappe.whitelist()
 def set_commodity_active(name: str, is_active: bool) -> dict:
 	"""Flips Commodity.is_active - the single write exception on the otherwise view-only
-	/admin/commodities/[id] page (Story 5.2). Staff/Admin only. Deliberately narrow: takes
+	/admin/commodities/[id] page. Staff/Admin only. Deliberately narrow: takes
 	only (name, is_active), never a general commodity-update endpoint - commodities stay
 	exclusively system-managed (backfill + daily job) for every other field."""
 	registration.require_staff()
@@ -301,7 +297,7 @@ _THRESHOLD_FIELDS = ("mape_threshold_1_7d", "mape_threshold_8_14d", "mape_thresh
 
 @frappe.whitelist()
 def get_price_suggestion_settings() -> dict:
-	"""The three horizon MAPE thresholds, for /admin/settings/pricing (Story 5.3). Staff/Admin
+	"""The three horizon MAPE thresholds, for /admin/settings/pricing. Staff/Admin
 	only."""
 	registration.require_staff()
 	settings = frappe.get_single("Price Suggestion Settings")
@@ -312,9 +308,9 @@ def get_price_suggestion_settings() -> dict:
 def update_price_suggestion_settings(
 	mape_threshold_1_7d: float, mape_threshold_8_14d: float, mape_threshold_15_30d: float
 ) -> dict:
-	"""Saves the three horizon MAPE thresholds (Story 5.3). Staff/Admin only. Each threshold
+	"""Saves the three horizon MAPE thresholds. Staff/Admin only. Each threshold
 	must be a percent in (0, 100] - 0 would gate every suggestion off outright, which is what
-	Story 5.2's is_active toggle is for instead."""
+	the is_active toggle is for instead."""
 	registration.require_staff()
 	values = {
 		"mape_threshold_1_7d": mape_threshold_1_7d,
@@ -325,9 +321,9 @@ def update_price_suggestion_settings(
 		if not isinstance(value, (int, float)) or value <= 0 or value > 100:
 			frappe.throw(_("{0} must be a percent greater than 0 and at most 100.").format(field))
 
-	# db.set_value per field, never a get_single()/.save() round trip - Story 5.1's
-	# verification found that pattern can clobber the doctype's OTHER fields with a stale
-	# in-memory snapshot (see ensure_price_suggestion_settings and this epic's tests).
+	# db.set_value per field, never a get_single()/.save() round trip -
+	# that pattern can clobber the doctype's OTHER fields with a stale
+	# in-memory snapshot (see ensure_price_suggestion_settings and its tests).
 	for field, value in values.items():
 		frappe.db.set_value("Price Suggestion Settings", None, field, value)
 	frappe.db.commit()

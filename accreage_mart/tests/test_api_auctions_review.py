@@ -229,7 +229,7 @@ class TestCloseExpiredAuctions(AuctionReviewTestCase):
 			api.close_expired_auctions()
 			api.close_expired_auctions()  # idempotent re-run
 
-		# auction_won + auction_sold, plus the winner's order notice to each party (Epic 08, D8).
+		# auction_won + auction_sold, plus the winner's order notice to each party.
 		self.assertEqual(send.call_count, 4)
 		recipients = {call.kwargs["recipient"] for call in send.call_args_list}
 		self.assertEqual(recipients, {SELLER_A, BUYER_B})

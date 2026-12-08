@@ -1,4 +1,4 @@
-"""Story 8.3 - payment slip upload and review, the staff override for flagged orders (D13) and the
+"""Payment slip upload and review, the staff override for flagged orders and the
 staff payments queue."""
 
 import io
@@ -134,7 +134,7 @@ class TestUpload(PaymentTestCase):
 		file = frappe.get_doc("File", {"file_url": proof["file"], "attached_to_name": proof["name"]})
 		self.assertEqual(file.is_private, 1)
 		self.assertEqual((file.attached_to_doctype, file.attached_to_field), ("Payment Proof", "file"))
-		self.assertEqual(file.owner, "Administrator")  # not the buyer: owners may delete (D13)
+		self.assertEqual(file.owner, "Administrator")  # not the buyer: owners may delete
 
 	def test_jpg_png_and_pdf_are_accepted(self):
 		for content, extension in (
@@ -304,7 +304,7 @@ class TestProofAccess(PaymentTestCase):
 				self.assertEqual(bool(frappe.has_permission("File", "read", doc=file, user=user)), allowed)
 
 	def test_the_slip_file_is_owned_by_the_system_and_undeletable(self):
-		# Frappe lets a File's owner write/delete it whatever the attached document says (D13).
+		# Frappe lets a File's owner write/delete it whatever the attached document says.
 		from frappe.core.doctype.file.file import has_permission
 
 		_order, proof_name = self.in_review()

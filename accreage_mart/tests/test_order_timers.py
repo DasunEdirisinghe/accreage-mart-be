@@ -1,4 +1,4 @@
-"""Story 8.5 - the order-timer job (D4, D13, D14) and auction-win orders (D8, D16)."""
+"""The order-timer job and auction-win orders."""
 
 from unittest.mock import patch
 
@@ -256,7 +256,7 @@ class TestTimerJob(TimerTestCase):
 		)
 
 
-# -- auction-win orders (D8, D16) ------------------------------------------------------------------
+# -- auction-win orders ----------------------------------------------------------------------------
 
 
 class AuctionOrderTestCase(TimerTestCase):

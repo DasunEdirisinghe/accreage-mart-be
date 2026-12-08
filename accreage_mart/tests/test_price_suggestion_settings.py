@@ -21,7 +21,7 @@ class TestPriceSuggestionSettings(FrappeTestCase):
 	def test_reseeding_never_overwrites_an_edited_value(self):
 		# Single-field update via db.set_value, not a full get_single()/.save() round trip -
 		# the latter risks clobbering the other threshold fields with a stale in-memory
-		# snapshot of the document (observed during this story's own verification).
+		# snapshot of the document.
 		frappe.db.set_value("Price Suggestion Settings", None, "mape_threshold_1_7d", 12)
 		frappe.db.commit()
 

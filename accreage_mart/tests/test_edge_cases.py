@@ -1,4 +1,4 @@
-"""Story 3.13: edge cases. Two of the four listed cases already have dedicated coverage
+"""Edge cases. Two of the four listed cases already have dedicated coverage
 elsewhere and are deliberately NOT duplicated here:
   - "Category with commodity=null returns no_commodity_linked, never a 500" -
     apps/accreage_mart/accreage_mart/tests/test_api_pricing.py::test_category_with_no_commodity_is_unavailable
@@ -39,7 +39,7 @@ class TestEdgeCases(FrappeTestCase):
 		frappe.set_user("Administrator")
 
 	def _purge(self):
-		# csv_mirror.generate_for_commodity() (Story 3.10, wired as forecasting.py's 4th step)
+		# csv_mirror.generate_for_commodity() (wired as forecasting.py's 4th step)
 		# calls frappe.db.commit() unconditionally, even when regenerate itself did nothing -
 		# breaks FrappeTestCase's usual auto-rollback, same gotcha every other pricing test
 		# with real commit-calling code in its path has hit. This cleanup commits its own

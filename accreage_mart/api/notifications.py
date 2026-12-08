@@ -6,7 +6,7 @@ module rather than re-implementing list/mark-read logic from scratch: its
 ``get_permission_query_conditions``, which filters to ``for_user`` for anyone but
 Administrator) and returns our custom fields as ordinary columns; its
 ``mark_as_read``/``mark_all_as_read`` already implement exactly the single/all
-seen-state semantics this epic needs. See handoff open question Q1.
+seen-state semantics needed here.
 """
 
 import frappe

@@ -1,4 +1,4 @@
-"""Story 8.3 - get_order_stats: order counts by status and sales (D12)."""
+"""``get_order_stats``: order counts by status and sales."""
 
 import frappe
 from frappe.tests.utils import FrappeTestCase

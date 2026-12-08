@@ -72,7 +72,7 @@ class TestStateMachine(FrappeTestCase):
 
 	def test_d13_cancel_in_confirmed_with_no_slip(self):
 		order = _order(ou.CONFIRMED, has_submitted_proof=0)
-		self.assertFalse(ou.can_transition(order, ou.CANCELLED, ou.BUYER))  # request only (D5)
+		self.assertFalse(ou.can_transition(order, ou.CANCELLED, ou.BUYER))  # request only
 		self.assertTrue(ou.can_transition(order, ou.CANCELLED, ou.SELLER))
 		self.assertTrue(ou.can_transition(order, ou.CANCELLED, ou.STAFF))
 		self.assertTrue(ou.can_transition(order, ou.CANCELLED, ou.SYSTEM))

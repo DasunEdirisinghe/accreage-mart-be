@@ -39,7 +39,7 @@
   },
   {
    "default": "1.5",
-   "description": "PLACEHOLDER pending Story 3.14's real tuning - the interim report found Prophet's nominal 90% interval only covered 58% of real holdout outcomes, so yhat_lower/yhat_upper are widened by this factor before being shown as a suggested range. Not yet validated against live coverage data.",
+   "description": "PLACEHOLDER pending real tuning - testing found Prophet's nominal 90% interval only covered 58% of real holdout outcomes, so yhat_lower/yhat_upper are widened by this factor before being shown as a suggested range. Not yet validated against live coverage data.",
    "fieldname": "interval_recalibration_factor",
    "fieldtype": "Float",
    "label": "Interval Recalibration Factor",
@@ -55,7 +55,7 @@
  "index_web_pages_for_search": 1,
  "issingle": 1,
  "links": [],
- "modified": "2026-09-12 00:00:00.000000",
+ "modified": "2026-12-08 18:09:37.154546",
  "modified_by": "Administrator",
  "module": "Accreage Mart",
  "name": "Price Suggestion Settings",
