@@ -131,7 +131,13 @@ def check_reset_key(key: str) -> dict:
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def register_buyer(
-	full_name: str, business_name: str, email: str, mobile: str, district: str, buyer_type: str
+	full_name: str,
+	business_name: str,
+	email: str,
+	mobile: str,
+	district: str,
+	buyer_type: str,
+	nic: str = "",
 ) -> dict:
 	return registration.register_buyer(
 		full_name=full_name,
@@ -140,12 +146,19 @@ def register_buyer(
 		mobile=mobile,
 		district=district,
 		buyer_type=buyer_type,
+		nic=nic,
 	)
 
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def register_seller(
-	full_name: str, business_name: str, email: str, mobile: str, district: str, description: str = ""
+	full_name: str,
+	business_name: str,
+	email: str,
+	mobile: str,
+	district: str,
+	description: str = "",
+	nic: str = "",
 ) -> dict:
 	return registration.register_seller(
 		full_name=full_name,
@@ -154,6 +167,7 @@ def register_seller(
 		mobile=mobile,
 		district=district,
 		description=description,
+		nic=nic,
 	)
 
 
@@ -190,6 +204,7 @@ def account_applications() -> list[dict]:
 					"businessName": profile.business_name,
 					"district": profile.district,
 					"mobile": user.mobile_no or "",
+					"nic": profile.get("nic") or "",
 					"description": profile.get("description") or "",
 					"verificationStatus": verification_status,
 					"rejectionReason": profile.get("rejection_reason") or "",

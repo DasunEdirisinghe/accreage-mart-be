@@ -9,6 +9,7 @@
  "field_order": [
   "user",
   "business_name",
+  "nic",
   "location",
   "district",
   "description",
@@ -40,6 +41,12 @@
    "in_list_view": 1,
    "label": "Business Name",
    "reqd": 1
+  },
+  {
+   "fieldname": "nic",
+   "fieldtype": "Data",
+   "label": "NIC Number",
+   "permlevel": 1
   },
   {
    "fieldname": "location",
@@ -133,7 +140,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-11-25 00:00:00.000000",
+ "modified": "2026-12-08 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Accreage Mart",
  "name": "Seller Profile",

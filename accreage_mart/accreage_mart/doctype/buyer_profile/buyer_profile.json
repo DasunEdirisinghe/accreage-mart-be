@@ -9,6 +9,7 @@
  "field_order": [
   "user",
   "business_name",
+  "nic",
   "buyer_type",
   "location",
   "district",
@@ -32,6 +33,12 @@
    "in_list_view": 1,
    "label": "Business Name",
    "reqd": 1
+  },
+  {
+   "fieldname": "nic",
+   "fieldtype": "Data",
+   "label": "NIC Number",
+   "permlevel": 1
   },
   {
    "fieldname": "buyer_type",
@@ -77,7 +84,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-09-08 00:00:00.000000",
+ "modified": "2026-12-08 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Accreage Mart",
  "name": "Buyer Profile",
@@ -114,6 +121,17 @@
   {
    "read": 1,
    "role": "Buyer"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "write": 1,
+   "role": "Admin"
+  },
+  {
+   "permlevel": 1,
+   "read": 1,
+   "role": "Staff"
   }
  ],
  "sort_field": "modified",

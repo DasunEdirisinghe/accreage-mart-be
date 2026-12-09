@@ -24,7 +24,8 @@ class TestAdminAccounts(FrappeTestCase):
 			full_name="List Buyer",
 			business_name="List Hotels",
 			email=BUYER,
-			mobile="",
+			mobile="0770000101",
+			nic="198534000937",
 			district="Colombo",
 			buyer_type="Hotel",
 		)

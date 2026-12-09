@@ -24,6 +24,7 @@ class TestApprovals(FrappeTestCase):
 			business_name="Approve Farms",
 			email=SELLER,
 			mobile="0771234567",
+			nic="198534000937",
 			district="Kandy",
 		)
 		frappe.set_user("Administrator")
@@ -36,7 +37,8 @@ class TestApprovals(FrappeTestCase):
 		row = self._row()
 		self.assertEqual(row["verificationStatus"], "pending")
 		self.assertEqual(row["businessName"], "Approve Farms")
-		self.assertEqual(row["mobile"], "0771234567")
+		self.assertEqual(row["mobile"], "+94771234567")
+		self.assertEqual(row["nic"], "198534000937")
 		self.assertEqual(row["district"], "Kandy")
 		self.assertIsNone(row["reviewedOn"])
 
@@ -51,6 +53,17 @@ class TestApprovals(FrappeTestCase):
 		# Dev sites (no SMTP) expose the set-password link directly.
 		self.assertTrue(out.get("dev_link"))
 		self.assertTrue(frappe.db.get_value("User", SELLER, "reset_password_key"))
+
+	def test_an_account_without_a_nic_can_still_be_approved(self):
+		frappe.db.set_value("Seller Profile", SELLER, "nic", None)
+		self.assertEqual(self._row()["nic"], "")
+
+		self.assertTrue(verify_account(SELLER)["ok"])
+		self.assertEqual(self._row()["verificationStatus"], "approved")
+
+	def test_approving_keeps_the_nic(self):
+		verify_account(SELLER)
+		self.assertEqual(frappe.db.get_value("Seller Profile", SELLER, "nic"), "198534000937")
 
 	def test_reject_account_requires_a_reason(self):
 		with self.assertRaises(frappe.ValidationError):
