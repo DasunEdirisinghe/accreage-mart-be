@@ -73,6 +73,7 @@ class TestConfirmationAndOfferTimers(TimerTestCase):
 		self.assertEqual(row.status, ou.CANCELLED)
 		self.assertIsNone(row.status_deadline)
 		self.assertIsNone(row.cancelled_by)  # nobody: the system did it
+		self.assertEqual(ou.cancelled_by_role(frappe.get_doc("Order", order)), ou.SYSTEM)
 		self.assertIn("did not confirm", row.cancel_reason)
 		self.assertIn("48 hours", row.cancel_reason)
 		self.assertEqual(self.recipients(order, "order_expired"), sorted([BUYER_A, SELLER_A]))

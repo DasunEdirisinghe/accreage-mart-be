@@ -91,6 +91,17 @@ class TestCounter(NegotiationTestCase):
 			self.respond(SELLER_A, order, "counter", price="100.001")
 		self.assertEqual(len(self.offers(order)), 1)
 
+	def test_neither_party_can_counter_above_the_listed_price(self):
+		order = self.negotiate(100)  # listed at 120
+		with self.assertRaisesRegex(frappe.ValidationError, "can't be more than the listed price"):
+			self.respond(SELLER_A, order, "counter", price=120.01)
+		self.assertEqual(len(self.offers(order)), 1)
+
+		self.respond(SELLER_A, order, "counter", price=120)  # exactly the listed price is fine
+		with self.assertRaisesRegex(frappe.ValidationError, "can't be more than the listed price"):
+			self.respond(BUYER_A, order, "counter", price=500)
+		self.assertEqual([o.unit_price for o in self.offers(order)], [100, 120])
+
 	def test_counter_needs_a_positive_price(self):
 		order = self.negotiate(100)
 		with self.assertRaisesRegex(frappe.ValidationError, "Enter your counter price"):
@@ -222,7 +233,7 @@ class TestDecline(NegotiationTestCase):
 		result = self.respond(SELLER_A, order, "decline", reason="Too low")
 		self.assertEqual(result["status"], ou.CANCELLED)
 		self.assertIsNone(result["status_deadline"])
-		self.assertEqual(result["cancelled_by"], SELLER_A)
+		self.assertEqual(result["cancelled_by_role"], ou.SELLER)
 		self.assertIn("declined by the seller", result["cancel_reason"])
 		self.assertIn("Too low", result["cancel_reason"])
 		self.assertEqual([o.outcome for o in self.offers(order)], [ou.OFFER_DECLINED])
@@ -232,7 +243,7 @@ class TestDecline(NegotiationTestCase):
 		self.respond(SELLER_A, order, "counter", price=119)
 		result = self.respond(BUYER_A, order, "decline")
 		self.assertEqual(result["status"], ou.CANCELLED)
-		self.assertEqual(result["cancelled_by"], BUYER_A)
+		self.assertEqual(result["cancelled_by_role"], ou.BUYER)
 		self.assertEqual([o.outcome for o in self.offers(order)], [ou.OFFER_COUNTERED, ou.OFFER_DECLINED])
 
 
@@ -344,7 +355,7 @@ class TestConfirmAndDecline(NegotiationTestCase):
 		frappe.set_user(SELLER_A)
 		result = api.decline_order(order, reason="Sold out at the market")
 		self.assertEqual(result["status"], ou.CANCELLED)
-		self.assertEqual(result["cancelled_by"], SELLER_A)
+		self.assertEqual(result["cancelled_by_role"], ou.SELLER)
 		self.assertIn("Sold out at the market", result["cancel_reason"])
 		frappe.set_user("Administrator")
 		rows = order_notifications(order, "order_declined")

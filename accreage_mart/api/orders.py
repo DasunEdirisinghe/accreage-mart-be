@@ -26,7 +26,8 @@ update_my_bank_details Verified seller                  all four fields required
 
 Guard matrix
 ------------------------
-Every write below locks the Order row (``for update``) first, and a buyer/seller action is refused once
+Every write below locks the Order row (``for update``) first and is run again if another request
+changed the same rows at the same moment (``retry_on_conflict``), and a buyer/seller action is refused once
 ``status_deadline`` has passed (staff are not on the clock).
 
 ==================================  ==================  ===============================================
@@ -36,7 +37,8 @@ respond_to_offer                    buyer / seller      negotiating only; only t
                                                         make the open offer. accept (seller needs bank
                                                         details; quantity re-checked against stock now)
                                                         -> confirmed, 72 h; counter must differ from the
-                                                        open offer, refused after 5 offers (a seller
+                                                        open offer and not exceed the listed
+                                                        price, refused after 5 offers (a seller
                                                         counter also needs bank details); decline ->
                                                         cancelled
 confirm_order / decline_order       seller              pending_confirmation only; confirm needs bank
@@ -115,6 +117,7 @@ from accreage_mart.api import marketplace as mk
 from accreage_mart.utils import listing as lu
 from accreage_mart.utils import order as ou
 from accreage_mart.utils.credentials import frontend_url
+from accreage_mart.utils.db_conflict import retry_on_conflict, savepoint
 from accreage_mart.utils.notify import notify
 from accreage_mart.utils.registration import require_staff
 
@@ -176,6 +179,7 @@ def _lock_listing(name: str):
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def place_order(listing: str, quantity: float, offer_price: float | None = None) -> dict:
 	"""Order an approved Direct listing as the logged-in buyer.
 
@@ -215,42 +219,35 @@ def place_order(listing: str, quantity: float, offer_price: float | None = None)
 	ou.assert_transition({"status": None}, status, ou.BUYER)
 	now = now_datetime()
 
-	savepoint = "place_order"
-	frappe.db.savepoint(savepoint)
-	try:
-		with lu.system_write():
-			order = frappe.get_doc(
+	with _atomic("place_order"):
+		order = frappe.get_doc(
+			{
+				"doctype": "Order",
+				"listing": doc.name,
+				"seller": doc.seller,
+				"buyer": user,
+				"source": ou.SOURCE_DIRECT,
+				"status": status,
+				"status_deadline": ou.deadline_for(status, now),
+				"quantity": quantity,
+				"unit": doc.unit,
+				"listed_unit_price": listed,
+				"total_price": quantity * (offer or listed),
+				"offer_count": 1 if offer else 0,
+			}
+		).insert(ignore_permissions=True)
+		if offer:
+			frappe.get_doc(
 				{
-					"doctype": "Order",
-					"listing": doc.name,
-					"seller": doc.seller,
-					"buyer": user,
-					"source": ou.SOURCE_DIRECT,
-					"status": status,
-					"status_deadline": ou.deadline_for(status, now),
-					"quantity": quantity,
-					"unit": doc.unit,
-					"listed_unit_price": listed,
-					"total_price": quantity * (offer or listed),
-					"offer_count": 1 if offer else 0,
+					"doctype": "Order Offer",
+					"order": order.name,
+					"offered_by": user,
+					"party": ou.PARTY_BUYER,
+					"unit_price": offer,
+					"offered_on": now,
+					"outcome": ou.OFFER_OPEN,
 				}
 			).insert(ignore_permissions=True)
-			if offer:
-				frappe.get_doc(
-					{
-						"doctype": "Order Offer",
-						"order": order.name,
-						"offered_by": user,
-						"party": ou.PARTY_BUYER,
-						"unit_price": offer,
-						"offered_on": now,
-						"outcome": ou.OFFER_OPEN,
-					}
-				).insert(ignore_permissions=True)
-	except Exception:
-		frappe.db.rollback(save_point=savepoint)
-		raise
-	frappe.db.commit()
 
 	_notify_order_placed(order, doc, offer)
 	return _order_detail(order, user)
@@ -362,6 +359,8 @@ def _order_summary(row, viewer: str) -> dict:
 	data["viewer_role"] = role
 	if role != ou.STAFF:
 		data.pop("staff_payment_approved_by")  # parties see the reason, not which staff member
+	data.pop("cancelled_by")  # a user id is an email address: say who it was, never their address
+	data["cancelled_by_role"] = ou.cancelled_by_role(row)
 	data.update(ou.deadline_info(row))
 	return data
 
@@ -626,16 +625,11 @@ def _require_bank_details(order) -> None:
 
 
 @contextmanager
-def _atomic(savepoint: str):
+def _atomic(name: str):
 	"""Run the wrapped writes as system writes; roll them back together on any error, commit
 	on success (which also releases the row lock)."""
-	frappe.db.savepoint(savepoint)
-	try:
-		with lu.system_write():
-			yield
-	except Exception:
-		frappe.db.rollback(save_point=savepoint)
-		raise
+	with savepoint(name), lu.system_write():
+		yield
 	frappe.db.commit()
 
 
@@ -697,6 +691,7 @@ DECLINE = "decline"
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def respond_to_offer(order: str, action: str, price: float | None = None, reason: str | None = None) -> dict:
 	"""Answer the open offer on a negotiating order: ``accept``, ``counter`` (with ``price``)
 	or ``decline`` (optional ``reason``; cancels the order). Only the party who did not make
@@ -752,6 +747,9 @@ def respond_to_offer(order: str, action: str, price: float | None = None, reason
 			frappe.throw(
 				_("{0} offers have been made, so you can only accept or decline now.").format(ou.MAX_OFFERS)
 			)
+		listed = flt(doc.listed_unit_price, 2)
+		if price > listed:
+			frappe.throw(_("Your counter can't be more than the listed price ({0}).").format(_rs(listed)))
 		if price == flt(open_offer.unit_price, 2):
 			frappe.throw(
 				_("Your counter must differ from the last offer ({0}).").format(_rs(open_offer.unit_price))
@@ -794,6 +792,7 @@ def respond_to_offer(order: str, action: str, price: float | None = None, reason
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def confirm_order(order: str) -> dict:
 	"""The seller accepts a listed-price order: the price locks and the buyer's 72 h payment
 	clock starts. Needs the seller's bank details. Returns the stock-impact figures."""
@@ -811,6 +810,7 @@ def confirm_order(order: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def decline_order(order: str, reason: str | None = None) -> dict:
 	"""The seller turns down a listed-price order (optional ``reason``); the order is cancelled."""
 	doc = _lock_order(order)
@@ -840,6 +840,7 @@ def get_stock_impact(order: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def cancel_order(order: str, reason: str | None = None) -> dict:
 	"""Cancel an order, following these rules:
 
@@ -865,6 +866,7 @@ def cancel_order(order: str, reason: str | None = None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def request_cancellation(order: str, reason: str) -> dict:
 	"""The buyer asks the seller to cancel a ``confirmed`` order on which no payment slip was
 	ever submitted. The order stays as it is until the seller answers."""
@@ -889,6 +891,7 @@ def request_cancellation(order: str, reason: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def resolve_cancellation_request(order: str, decision: str, reason: str | None = None) -> dict:
 	"""The seller answers the buyer's cancellation request: ``accept`` cancels the order,
 	``refuse`` (optional ``reason``) keeps it and clears the request."""
@@ -921,6 +924,7 @@ def resolve_cancellation_request(order: str, decision: str, reason: str | None =
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def request_staff_cancellation(order: str, reason: str) -> dict:
 	"""After a rejected payment slip the seller can't cancel on their own; they ask staff,
 	with a reason. Staff and the buyer are notified."""
@@ -943,6 +947,7 @@ def request_staff_cancellation(order: str, reason: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def resolve_staff_cancellation_request(order: str, decision: str, reason: str) -> dict:
 	"""Staff answer a seller's request to cancel: ``cancel`` ends the order, ``refuse`` keeps it
 	open. A reason is required either way and goes to the seller (and the buyer on cancel)."""
@@ -1257,6 +1262,7 @@ def _uploaded_slip() -> bytes:
 	upload = (frappe.request.files if frappe.request else {}).get(SLIP_FIELD)
 	if not upload:
 		frappe.throw(_("Please attach your payment slip."))
+	upload.stream.seek(0)  # a retried request reads the same upload again
 	return upload.stream.read(ou.MAX_SLIP_BYTES + 1)
 
 
@@ -1299,6 +1305,7 @@ def _payment_details(order, amount_paid, paid_on, paid_from_bank, transfer_refer
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def upload_payment_proof(
 	order: str,
 	amount_paid: float | None = None,
@@ -1433,6 +1440,7 @@ def _paid_payload(order, user: str, stock_update: dict | None) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def review_payment_proof(
 	proof: str, decision: str, reject_category: str | None = None, reject_reason: str | None = None
 ) -> dict:
@@ -1495,6 +1503,7 @@ def review_payment_proof(
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def approve_flagged_payment(order: str, reason: str) -> dict:
 	"""A rejected slip was not replaced within 72 h, so the order is flagged for staff.
 	Staff who find the payment did arrive approve it here: the order moves to ``paid`` with the
@@ -1770,6 +1779,7 @@ def _notify_payment_approved(order, actor: str, reason: str | None = None) -> No
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def mark_delivered(order: str) -> dict:
 	"""The seller says the goods were handed over (only once the payment is approved, ``paid``).
 	The buyer then has 7 days to confirm receipt, after which the order completes by itself."""
@@ -1792,6 +1802,7 @@ def mark_delivered(order: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def confirm_received(order: str) -> dict:
 	"""The buyer confirms the goods arrived: the order is ``completed`` and its invoice is made."""
 	doc = _lock_order(order)
@@ -1833,6 +1844,7 @@ def complete_order(doc, actor: str) -> None:
 	_notify_completed(doc, actor)
 
 
+@retry_on_conflict
 def ensure_invoice(order_name: str):
 	"""The completed order's invoice PDF, made now if it doesn't exist yet - exactly once: the
 	Order row is locked and ``invoice_file`` re-checked under the lock. Commits. Returns the
@@ -1962,6 +1974,7 @@ def enforce_order_timers() -> None:
 			frappe.log_error(title=f"Order timer failed for {name}")
 
 
+@retry_on_conflict
 def expire_order(name: str) -> str | None:
 	"""Apply the expiry rule to one order if its deadline really passed. Returns what was done
 	(``cancelled`` / ``flagged`` / ``completed``) or None. Commits."""
@@ -2009,6 +2022,7 @@ def _expiry_reason(order) -> str:
 	return f"no payment slip was uploaded within {ou.PAYMENT_HOURS} hours"
 
 
+@retry_on_conflict
 def create_auction_order(auction_name: str, winner: str, amount: float):
 	"""The winner's ``confirmed`` order when an auction closes: the full lot (the listing's
 	``quantity_available`` at close), the winning bid as the unit price, ``source = Auction``.
@@ -2070,18 +2084,20 @@ def start_pending_payment_clocks(seller_profile: str) -> list[str]:
 		pluck="name",
 		order_by="creation asc",
 	)
-	started = []
-	for name in names:
-		doc = _lock_order(name)
-		if doc.status != ou.CONFIRMED or doc.status_deadline or doc.needs_staff_review:
-			frappe.db.commit()
-			continue
-		with _atomic("start_payment_clock"):
-			doc.status_deadline = ou.deadline_for(ou.CONFIRMED, now_datetime())
-			doc.save(ignore_permissions=True)
-		_notify_payment_clock_started(doc)
-		started.append(name)
-	return started
+	return [name for name in names if _start_payment_clock(name)]
+
+
+@retry_on_conflict
+def _start_payment_clock(name: str) -> bool:
+	doc = _lock_order(name)
+	if doc.status != ou.CONFIRMED or doc.status_deadline or doc.needs_staff_review:
+		frappe.db.commit()
+		return False
+	with _atomic("start_payment_clock"):
+		doc.status_deadline = ou.deadline_for(ou.CONFIRMED, now_datetime())
+		doc.save(ignore_permissions=True)
+	_notify_payment_clock_started(doc)
+	return True
 
 
 # -- notifications ---------------------------------------------------------------------------------

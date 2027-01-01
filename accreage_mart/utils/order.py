@@ -395,6 +395,19 @@ def reviewer_role(proof, order) -> str | None:
 # -- cancellation ----------------------------------------------------------------------------------
 
 
+def cancelled_by_role(order) -> str | None:
+	"""``buyer`` / ``seller`` / ``staff`` / ``system`` - who ended a cancelled order (never their user
+	id), or None if it isn't cancelled. Only the timers cancel without a user."""
+	if order.get("status") != CANCELLED:
+		return None
+	user = order.get("cancelled_by")
+	if not user:
+		return SYSTEM
+	if user == order.get("buyer"):
+		return BUYER
+	return SELLER if lu.owns_listing(order.get("seller"), user) else STAFF
+
+
 def cancel_refusal(order, actor: str) -> str | None:
 	"""Why ``actor`` may not cancel ``order`` right now, in plain words, or None if they may.
 	Mirrors :func:`can_transition` for ``-> cancelled`` with a message for each case."""

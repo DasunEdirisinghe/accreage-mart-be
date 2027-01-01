@@ -159,6 +159,54 @@ class TestPlaceBid(AuctionApiTestCase):
 
 
 class TestPlaceBidConcurrency(AuctionApiTestCase):
+	def test_many_bids_at_once_are_each_accepted_or_told_they_are_too_low(self):
+		_, auction = self.live_auction()
+		frappe.db.commit()  # the bidding threads use their own connections
+
+		site, sites_path = frappe.local.site, frappe.local.sites_path
+		amounts = [150, 160, 170, 180, 190, 200]
+		barrier = threading.Barrier(len(amounts))
+		results = {}
+
+		def bid(user, amount):
+			frappe.init(site=site, sites_path=sites_path)
+			frappe.connect()
+			frappe.flags.in_test = True
+			try:
+				frappe.set_user(user)
+				barrier.wait(timeout=20)
+				results[amount] = api.place_bid(auction.name, amount)["amount"]
+			except Exception as error:
+				results[amount] = error
+			finally:
+				frappe.db.rollback()
+				frappe.destroy()
+
+		threads = [
+			threading.Thread(target=bid, args=((BUYER_A, BUYER_B)[index % 2], amount))
+			for index, amount in enumerate(amounts)
+		]
+		for thread in threads:
+			thread.start()
+		for thread in threads:
+			thread.join(timeout=60)
+
+		try:
+			frappe.db.commit()  # a fresh snapshot, so the threads' bids are visible
+			self.assertEqual(set(results), set(amounts))
+			errors = [r for r in results.values() if isinstance(r, Exception)]
+			for error in errors:
+				self.assertIn("must exceed the current highest bid", str(error))
+			self.assertEqual(results[200], 200, "the highest bid must always get through")
+
+			saved = frappe.get_all(
+				"Bid", filters={"auction": auction.name}, pluck="amount", ignore_permissions=True
+			)
+			self.assertCountEqual(saved, [a for a in amounts if results[a] == a])
+		finally:
+			purge(SELLER_A, BUYER_A, BUYER_B)
+			frappe.db.commit()
+
 	def test_two_near_simultaneous_bids_only_the_valid_higher_one_persists(self):
 		"""Two buyers bid the same amount at nearly the same time. Without the DB-level lock
 		both could read the same stale "current highest" and both get accepted - a double
@@ -201,7 +249,9 @@ class TestPlaceBidConcurrency(AuctionApiTestCase):
 			outcomes = [results.get("a"), results.get("b")]
 			self.assertTrue(all(outcomes), "both threads should have finished")
 			self.assertEqual(sum(1 for o in outcomes if o[0] == "ok"), 1)
-			self.assertEqual(sum(1 for o in outcomes if o[0] == "error"), 1)
+			errors = [o[1] for o in outcomes if o[0] == "error"]
+			self.assertEqual(len(errors), 1)
+			self.assertIn("must exceed the current highest bid", str(errors[0]))
 
 			# A fresh read on the primary connection: commit() starts a new transaction so
 			# this doesn't see a stale pre-worker snapshot.

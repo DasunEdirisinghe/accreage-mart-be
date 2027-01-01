@@ -27,7 +27,9 @@ list_buyer_bids     Buyer, account in good standing   every auction the caller h
 
 ``place_bid``'s highest-bid check and the ``Bid`` insert run inside one DB-level row lock on
 the ``Auction`` record (``for update``), so two near-simultaneous bids on the same auction can
-never both pass the "exceeds current highest" check against the same stale value.
+never both pass the "exceeds current highest" check against the same stale value. When the
+database drops the slower bid because the faster one changed the bids first, the slower bid is
+checked again from the start: it is accepted if it is still high enough, refused if it is not.
 
 ``close_expired_auctions`` runs every minute (see ``hooks.py``'s ``scheduler_events``), closing
 every live auction past its ``end_time``. It is idempotent: an auction whose seller has already
@@ -43,6 +45,7 @@ from frappe.utils import flt, now_datetime
 from accreage_mart.api import marketplace as mk
 from accreage_mart.utils import listing as lu
 from accreage_mart.utils.credentials import frontend_url
+from accreage_mart.utils.db_conflict import retry_on_conflict
 from accreage_mart.utils.notify import notify
 from accreage_mart.utils.registration import require_staff
 
@@ -167,6 +170,7 @@ def get_auction_detail(auction: str) -> dict:
 
 
 @frappe.whitelist(methods=["POST"])
+@retry_on_conflict
 def place_bid(auction: str, amount: float) -> dict:
 	"""Place a bid as the logged-in buyer. Validated and inserted under a DB-level lock."""
 	user = lu.require_buyer()
