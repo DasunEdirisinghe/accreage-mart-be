@@ -84,14 +84,14 @@ class TestCancelMatrix(CancelTestCase):
 			order = self.pending()
 			with self.assertRaisesRegex(frappe.ValidationError, "give a reason"):
 				self.as_user(user, api.cancel_order, order, "  ")
-			result = self.as_user(user, api.cancel_order, order, "Cannot supply this week")
+			result = self.as_user(user, api.cancel_order, order, "Cannot supply this week", "none")
 			self.assertEqual(result["status"], ou.CANCELLED)
 			self.assertEqual(result["cancelled_by_role"], role)
 			self.assertEqual(result["cancel_reason"], "Cannot supply this week")
 
 	def test_nobody_is_sent_the_email_of_whoever_cancelled(self):
 		order = self.pending()
-		self.as_user(STAFF, api.cancel_order, order, "Listing is wrong")
+		self.as_user(STAFF, api.cancel_order, order, "Listing is wrong", "none")
 		for user in (BUYER_A, SELLER_A, STAFF):
 			result = self.as_user(user, api.get_order, order)
 			self.assertEqual(result["cancelled_by_role"], ou.STAFF)
@@ -101,7 +101,9 @@ class TestCancelMatrix(CancelTestCase):
 	def test_seller_and_staff_can_cancel_a_negotiation(self):
 		for user in (SELLER_A, STAFF):
 			order = self.negotiating()
-			self.assertEqual(self.as_user(user, api.cancel_order, order, "No")["status"], ou.CANCELLED)
+			self.assertEqual(
+				self.as_user(user, api.cancel_order, order, "No", "none")["status"], ou.CANCELLED
+			)
 
 	def test_confirmed_no_slip_buyer_must_request_instead(self):
 		order = self.confirmed()
@@ -115,7 +117,8 @@ class TestCancelMatrix(CancelTestCase):
 			with self.assertRaisesRegex(frappe.ValidationError, "give a reason"):
 				self.as_user(user, api.cancel_order, order)
 			self.assertEqual(
-				self.as_user(user, api.cancel_order, order, "Buyer unreachable")["status"], ou.CANCELLED
+				self.as_user(user, api.cancel_order, order, "Buyer unreachable", "none")["status"],
+				ou.CANCELLED,
 			)
 
 	def test_after_a_rejected_slip_the_seller_cannot_cancel(self):
@@ -134,7 +137,7 @@ class TestCancelMatrix(CancelTestCase):
 		order = self.after_rejected_slip(needs_staff_review=1, staff_cancel_requested=1)
 		with self.assertRaisesRegex(frappe.ValidationError, "give a reason"):
 			self.as_user(STAFF, api.cancel_order, order)
-		result = self.as_user(STAFF, api.cancel_order, order, "No payment arrived after review")
+		result = self.as_user(STAFF, api.cancel_order, order, "No payment arrived after review", "none")
 		self.assertEqual(result["status"], ou.CANCELLED)
 		self.assertFalse(result["needs_staff_review"])
 		self.assertFalse(result["staff_cancel_requested"])
@@ -143,7 +146,7 @@ class TestCancelMatrix(CancelTestCase):
 		order = make_order(self.listing, BUYER_A, status=ou.PAYMENT_REVIEW, has_submitted_proof=1).name
 		for user in (BUYER_A, SELLER_A, STAFF):
 			with self.assertRaisesRegex(frappe.ValidationError, "being reviewed"):
-				self.as_user(user, api.cancel_order, order, "reason")
+				self.as_user(user, api.cancel_order, order, "reason", "none")
 		self.assertEqual(self.status(order), ou.PAYMENT_REVIEW)
 
 	def test_nobody_cancels_once_payment_is_approved(self):
@@ -151,7 +154,7 @@ class TestCancelMatrix(CancelTestCase):
 			order = make_order(self.listing, BUYER_A, status=status, has_submitted_proof=1).name
 			for user in (BUYER_A, SELLER_A, STAFF):
 				with self.assertRaisesRegex(frappe.ValidationError, "payment has been approved"):
-					self.as_user(user, api.cancel_order, order, "reason")
+					self.as_user(user, api.cancel_order, order, "reason", "none")
 
 	def test_a_cancelled_order_stays_cancelled(self):
 		order = self.pending()
@@ -164,7 +167,7 @@ class TestCancelMatrix(CancelTestCase):
 		make_seller(SELLER_B)
 		for user in (BUYER_B, SELLER_B):
 			with self.assertRaises(frappe.PermissionError):
-				self.as_user(user, api.cancel_order, order, "reason")
+				self.as_user(user, api.cancel_order, order, "reason", "none")
 
 	def test_parties_cannot_cancel_after_the_deadline_but_staff_can(self):
 		order = self.pending()
@@ -172,7 +175,9 @@ class TestCancelMatrix(CancelTestCase):
 		for user in (BUYER_A, SELLER_A):
 			with self.assertRaisesRegex(frappe.ValidationError, "deadline"):
 				self.as_user(user, api.cancel_order, order, "late")
-		self.assertEqual(self.as_user(STAFF, api.cancel_order, order, "Stale")["status"], ou.CANCELLED)
+		self.assertEqual(
+			self.as_user(STAFF, api.cancel_order, order, "Stale", "none")["status"], ou.CANCELLED
+		)
 
 	def test_reason_length_is_capped(self):
 		order = self.pending()
@@ -198,7 +203,7 @@ class TestCancelNotifications(CancelTestCase):
 
 	def test_staff_cancel_notifies_both_parties(self):
 		order = self.after_rejected_slip()
-		self.as_user(STAFF, api.cancel_order, order, "Resolved by phone")
+		self.as_user(STAFF, api.cancel_order, order, "Resolved by phone", "none")
 		rows = order_notifications(order, "order_cancelled")
 		self.assertEqual(sorted(r.for_user for r in rows), sorted([BUYER_A, SELLER_A]))
 		self.assertIn("Accreage Mart staff cancelled", rows[0].email_content)
@@ -325,7 +330,9 @@ class TestStaffCancellationRequest(CancelTestCase):
 
 	def test_staff_cancel_on_request(self):
 		order = self.after_rejected_slip(staff_cancel_requested=1, staff_cancel_request_reason="x")
-		result = self.as_user(STAFF, api.resolve_staff_cancellation_request, order, "cancel", "Checked bank")
+		result = self.as_user(
+			STAFF, api.resolve_staff_cancellation_request, order, "cancel", "Checked bank", "buyer"
+		)
 		self.assertEqual(result["status"], ou.CANCELLED)
 		self.assertEqual(result["cancelled_by_role"], ou.STAFF)
 		self.assertEqual(result["cancel_reason"], "Checked bank")

@@ -93,7 +93,10 @@ class TestListMarketplace(MarketplaceTestCase):
 			"in_stock district location organic cover_image created seller auction"
 		).split()
 		self.assertEqual(set(card), set(expected))
-		self.assertEqual(set(card["seller"]), {"public_id", "business_name", "trust_score"})
+		self.assertEqual(
+			set(card["seller"]),
+			{"public_id", "business_name", "trust_score", "is_new_seller", "review_count"},
+		)
 		self.assertNotIn(SELLER_A, json.dumps(result, default=str))
 		self.assertEqual(card["cover_image"], "/files/test-a.png")
 

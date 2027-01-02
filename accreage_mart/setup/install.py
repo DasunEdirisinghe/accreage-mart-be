@@ -506,6 +506,10 @@ EMAIL_TEMPLATES = {
 			"<p>Then upload your payment slip within {{ hours }} hours, or the order is cancelled.</p>"
 		),
 	},
+	"feedback_update": {
+		"subject": "{{ title }}",
+		"response": "<p>Hi {{ full_name | e }},</p><p>{{ message | e }}</p>",
+	},
 }
 
 
@@ -595,7 +599,6 @@ def ensure_demo_users():
 			"location": "Nuwara Eliya",
 			"district": "Nuwara Eliya",
 			"description": "Demo seller account.",
-			"trust_score": 4.5,
 			"verified": 1,
 			"verification_status": "Approved",
 		},

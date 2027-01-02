@@ -1,0 +1,90 @@
+# Words that hold a review, private comment or reply until staff have checked it.
+# One word or phrase per line, lower case. Lines starting with # are ignored.
+# Left out on purpose because they are normal in farming talk: cock, hen, ass (donkey), hoe,
+# dung, manure, weed, nuts, bloody, crap, gona (bull), balla (dog). Sunni is left out as a religion.
+
+# English
+arsehole
+asshole
+assholes
+bastard
+bastards
+bitch
+bitches
+bullshit
+cunt
+cunts
+dickhead
+fag
+faggot
+fuck
+fucked
+fucker
+fuckers
+fucking
+motherfucker
+motherfucking
+nigga
+nigger
+piss off
+prick
+pussy
+retard
+retarded
+shit
+shithole
+shitty
+slut
+sluts
+son of a bitch
+twat
+wanker
+whore
+whores
+
+# Sinhala, in English letters
+balli
+hukanawa
+hukapan
+huththa
+huththo
+kariya
+kariyo
+keri
+modaya
+paraya
+pakaya
+ponnaya
+ponnayo
+thoththa
+ubata hukanna
+vesi
+wesi
+wesige putha
+
+# Sinhala
+හුත්ත
+හුත්තා
+හුකන
+හුකපන්
+කැරියා
+කැරි
+පකයා
+පොන්නයා
+වේසි
+වේසිගෙ
+බැල්ලි
+පරයා
+
+# Tamil
+ஓத்தா
+தேவடியா
+புண்டை
+சுன்னி
+
+# Tamil, in English letters
+otha
+pundai
+punda
+thevdiya
+thevidiya

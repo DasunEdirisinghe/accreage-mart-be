@@ -30,6 +30,7 @@ from accreage_mart.utils import listing as lu
 from accreage_mart.utils.listing_notify import notify_status_change
 from accreage_mart.utils.profile import get_account_status
 from accreage_mart.utils.registration import require_staff
+from accreage_mart.utils.seller_stats import STAT_FIELDS, seller_score
 
 MAX_EDIT_HISTORY = 30
 MAX_VALUE_LENGTH = 200
@@ -126,7 +127,7 @@ def _seller_context(listing) -> dict:
 	profile = frappe.db.get_value(
 		"Seller Profile",
 		listing.seller,
-		["user", "business_name", "district", "verified", "trust_score", "total_sales", "creation"],
+		["user", "business_name", "district", "verified", "creation", *STAT_FIELDS],
 		as_dict=True,
 	)
 	user = frappe.db.get_value("User", profile.user, ["custom_account_status", "enabled"], as_dict=True)
@@ -135,7 +136,7 @@ def _seller_context(listing) -> dict:
 		"business_name": profile.business_name,
 		"district": profile.district,
 		"verified": bool(profile.verified),
-		"trust_score": profile.trust_score,
+		**seller_score(profile),
 		"total_sales": profile.total_sales,
 		"member_since": profile.creation,
 		"account_status": get_account_status(user),

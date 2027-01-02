@@ -136,7 +136,7 @@ class TestSimultaneousOrders(FrappeTestCase):
 		frappe.db.commit()
 		results = self.at_once(
 			(SELLER_A, lambda: api.cancel_order(order, "No stock")["status"]),
-			(STAFF, lambda: api.cancel_order(order, "Asked by phone")["status"]),
+			(STAFF, lambda: api.cancel_order(order, "Asked by phone", "none")["status"]),
 		)
 		errors = [r for r in results if isinstance(r, Exception)]
 		self.assertEqual(results.count("cancelled"), 1, results)

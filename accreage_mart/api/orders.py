@@ -120,6 +120,8 @@ from accreage_mart.utils.credentials import frontend_url
 from accreage_mart.utils.db_conflict import retry_on_conflict, savepoint
 from accreage_mart.utils.notify import notify
 from accreage_mart.utils.registration import require_staff
+from accreage_mart.utils.review import review_deadline_from, review_state
+from accreage_mart.utils.seller_stats import refresh_seller_stats
 
 ORDER_LIST_FIELDS = (
 	"name",
@@ -144,18 +146,27 @@ ORDER_LIST_FIELDS = (
 	"has_submitted_proof",
 	"cancel_reason",
 	"cancelled_by",
+	"cancel_fault",
+	"undelivered_upheld",
 	"confirmed_on",
 	"paid_on",
 	"staff_payment_approved_by",
 	"staff_payment_approval_reason",
 	"delivered_on",
 	"completed_on",
+	"review_deadline",
 	"invoice_no",
 	"invoice_file",
 	"creation",
 	"modified",
 )
-CHECK_FIELDS = ("cancel_requested", "staff_cancel_requested", "needs_staff_review", "has_submitted_proof")
+CHECK_FIELDS = (
+	"cancel_requested",
+	"staff_cancel_requested",
+	"needs_staff_review",
+	"has_submitted_proof",
+	"undelivered_upheld",
+)
 
 
 def _rs(amount) -> str:
@@ -427,6 +438,7 @@ def _order_detail(order, viewer: str) -> dict:
 	has_bank = ou.has_bank_details(order.seller)
 	data["seller_bank_details"] = ou.bank_details_of(order.seller) if locked and has_bank else None
 	data["payment_details_pending"] = locked and not has_bank
+	data["review"] = review_state(order, viewer)
 	return data
 
 
@@ -612,6 +624,13 @@ def _reason(reason: str | None, *, required: bool, label: str = "a reason") -> s
 	return value
 
 
+def _staff_fault(fault: str | None) -> str:
+	value = (fault or "").strip().lower()
+	if value not in ou.FAULTS:
+		frappe.throw(_("Choose who was at fault: the seller, the buyer or nobody."))
+	return value
+
+
 def payment_deadline(seller_profile: str, now):
 	"""The 72 h payment clock for a freshly ``confirmed`` order - or None while the seller has no
 	bank details (only auction-win orders can get there; the clock starts in
@@ -662,11 +681,13 @@ def _confirm(order, unit_price: float, now) -> None:
 	order.save(ignore_permissions=True)
 
 
-def _cancel(order, by_user: str, reason: str) -> None:
+def _cancel(order, by_user: str, reason: str, fault: str) -> None:
+	"""``fault``: who the cancellation counts against (see ``utils.order.cancel_fault``)."""
 	order.status = ou.CANCELLED
 	order.status_deadline = None
 	order.cancel_reason = reason
 	order.cancelled_by = by_user
+	order.cancel_fault = fault
 	# Requests and flags are moot on a cancelled order; the reasons stay as history.
 	order.cancel_requested = 0
 	order.staff_cancel_requested = 0
@@ -781,7 +802,7 @@ def respond_to_offer(order: str, action: str, price: float | None = None, reason
 		with _atomic("respond_to_offer"):
 			open_offer.outcome = ou.OFFER_DECLINED
 			open_offer.save(ignore_permissions=True)
-			_cancel(doc, user, f"Offer declined by the {who}." + (f" {why}" if why else ""))
+			_cancel(doc, user, f"Offer declined by the {who}." + (f" {why}" if why else ""), ou.FAULT_NONE)
 		_notify_offer_declined(doc, actor, flt(open_offer.unit_price), why)
 
 	doc.reload()
@@ -820,7 +841,9 @@ def decline_order(order: str, reason: str | None = None) -> dict:
 	why = _reason(reason, required=False)
 	ou.assert_transition(doc, ou.CANCELLED, ou.SELLER)
 	with _atomic("decline_order"):
-		_cancel(doc, frappe.session.user, "Declined by the seller." + (f" {why}" if why else ""))
+		_cancel(
+			doc, frappe.session.user, "Declined by the seller." + (f" {why}" if why else ""), ou.FAULT_NONE
+		)
 	_notify_declined(doc, why)
 	doc.reload()
 	return _order_detail(doc, frappe.session.user)
@@ -841,7 +864,7 @@ def get_stock_impact(order: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 @retry_on_conflict
-def cancel_order(order: str, reason: str | None = None) -> dict:
+def cancel_order(order: str, reason: str | None = None, fault: str | None = None) -> dict:
 	"""Cancel an order, following these rules:
 
 	- before the price is agreed: the buyer freely; the seller or staff with a reason;
@@ -849,6 +872,9 @@ def cancel_order(order: str, reason: str | None = None) -> dict:
 	  cancellation request instead);
 	- ``confirmed`` after a rejected slip: the buyer, or staff with a reason (the seller asks staff);
 	- while a slip is under review, or once payment is approved: nobody.
+
+	Staff must say who was at ``fault`` (seller / buyer / none); for the buyer and the seller it
+	follows from the order, and anything they send is ignored.
 	"""
 	doc = _lock_order(order)
 	actor = _actor(doc, (ou.BUYER, ou.SELLER, ou.STAFF), _("You can't cancel this order."))
@@ -858,8 +884,10 @@ def cancel_order(order: str, reason: str | None = None) -> dict:
 	_party_deadline(doc, actor)
 	why = _reason(reason, required=actor != ou.BUYER)
 	default = {ou.BUYER: "Cancelled by the buyer.", ou.SELLER: "Cancelled by the seller.", ou.STAFF: ""}
+	blame = _staff_fault(fault) if actor == ou.STAFF else ou.cancel_fault(doc, actor)
 	with _atomic("cancel_order"):
-		_cancel(doc, frappe.session.user, why or default[actor])
+		_cancel(doc, frappe.session.user, why or default[actor], blame)
+	refresh_seller_stats(doc.seller)
 	_notify_cancelled(doc, actor, doc.cancel_reason)
 	doc.reload()
 	return _order_detail(doc, frappe.session.user)
@@ -910,7 +938,13 @@ def resolve_cancellation_request(order: str, decision: str, reason: str | None =
 		if refusal:
 			frappe.throw(refusal)
 		with _atomic("resolve_cancellation_request"):
-			_cancel(doc, user, f"Cancelled at the buyer's request: {doc.cancel_request_reason}")
+			_cancel(
+				doc,
+				user,
+				f"Cancelled at the buyer's request: {doc.cancel_request_reason}",
+				ou.cancel_fault(doc, ou.SELLER),
+			)
+		refresh_seller_stats(doc.seller)
 		_notify_cancelled(doc, ou.SELLER, doc.cancel_reason)
 	else:
 		why = _reason(reason, required=False)
@@ -948,9 +982,12 @@ def request_staff_cancellation(order: str, reason: str) -> dict:
 
 @frappe.whitelist(methods=["POST"])
 @retry_on_conflict
-def resolve_staff_cancellation_request(order: str, decision: str, reason: str) -> dict:
+def resolve_staff_cancellation_request(
+	order: str, decision: str, reason: str, fault: str | None = None
+) -> dict:
 	"""Staff answer a seller's request to cancel: ``cancel`` ends the order, ``refuse`` keeps it
-	open. A reason is required either way and goes to the seller (and the buyer on cancel)."""
+	open. A reason is required either way and goes to the seller (and the buyer on cancel).
+	To cancel, staff must also say who was at ``fault`` (seller / buyer / none)."""
 	decision = (decision or "").strip().lower()
 	if decision not in ("cancel", "refuse"):
 		frappe.throw(_("Choose cancel or refuse."))
@@ -963,8 +1000,10 @@ def resolve_staff_cancellation_request(order: str, decision: str, reason: str) -
 	user = frappe.session.user
 	if decision == "cancel":
 		ou.assert_transition(doc, ou.CANCELLED, ou.STAFF)
+		blame = _staff_fault(fault)
 		with _atomic("resolve_staff_cancellation_request"):
-			_cancel(doc, user, why)
+			_cancel(doc, user, why, blame)
+		refresh_seller_stats(doc.seller)
 		_notify_cancelled(doc, ou.STAFF, why)
 	else:
 		with _atomic("resolve_staff_cancellation_request"):
@@ -1832,10 +1871,12 @@ def complete_order(doc, actor: str) -> None:
 	with _atomic("complete_order"):
 		doc.status = ou.COMPLETED
 		doc.completed_on = now_datetime()
+		doc.review_deadline = review_deadline_from(doc.completed_on)
 		doc.status_deadline = None
 		if not doc.invoice_no:
 			doc.invoice_no = inv.new_invoice_no()
 		doc.save(ignore_permissions=True)
+	refresh_seller_stats(doc.seller)
 	try:
 		ensure_invoice(doc.name)
 	except Exception:
@@ -2000,11 +2041,13 @@ def expire_order(name: str) -> str | None:
 		return "flagged"
 
 	why = _expiry_reason(doc)
+	blame = ou.cancel_fault(doc, ou.SYSTEM)  # before the open offer is closed
 	ou.assert_transition(doc, ou.CANCELLED, ou.SYSTEM)
 	with _atomic("expire_order"):
 		if doc.status == ou.NEGOTIATING:
 			_close_open_offers(doc.name, ou.OFFER_EXPIRED)
-		_cancel(doc, None, f"Cancelled automatically: {why}.")
+		_cancel(doc, None, f"Cancelled automatically: {why}.", blame)
+	refresh_seller_stats(doc.seller)
 	_notify_expired(doc, why)
 	return "cancelled"
 

@@ -146,6 +146,7 @@ def purge_orders(*emails: str) -> None:
 	if emails:
 		strays = frappe.get_all("Order", filters={"buyer": ["in", list(emails)]}, pluck="name")
 		orders = sorted(set(orders) | set(strays))
+	_purge_feedback(orders, listings, emails)
 	if orders:
 		proofs = frappe.get_all("Payment Proof", filters={"order": ["in", orders]}, pluck="name")
 		if proofs:
@@ -178,6 +179,30 @@ def purge_orders(*emails: str) -> None:
 		frappe.db.delete("Notification Log", {"document_type": "Order", "document_name": ["in", orders]})
 		frappe.db.delete("Order", {"name": ["in", orders]})
 	purge(*emails)
+
+
+def _purge_feedback(orders, listings, emails) -> None:
+	"""Reviews, replies, reports and review photos around the test orders and listings."""
+	reviews = frappe.get_all("Order Review", filters={"order": ["in", orders or [""]]}, pluck="name")
+	replies = frappe.get_all("Review Reply", filters={"review": ["in", reviews or [""]]}, pluck="name")
+	items = [*orders, *listings, *reviews, *replies]
+	reports = frappe.get_all(
+		"Content Report",
+		or_filters={"item": ["in", items or [""]], "reporter": ["in", list(emails) or [""]]},
+		pluck="name",
+	)
+	for name in frappe.get_all("File", filters={"file_name": ["like", "rvw-%"]}, pluck="name"):
+		frappe.delete_doc("File", name, force=True, ignore_permissions=True)
+	if reports:
+		frappe.db.delete(
+			"Notification Log", {"document_type": "Content Report", "document_name": ["in", reports]}
+		)
+		frappe.db.delete("Content Report", {"name": ["in", reports]})
+	if reviews:
+		frappe.db.delete("Comment", {"reference_doctype": "Order Review", "reference_name": ["in", reviews]})
+		frappe.db.delete("Order Review Photo", {"parent": ["in", reviews]})
+		frappe.db.delete("Review Reply", {"review": ["in", reviews]})
+		frappe.db.delete("Order Review", {"name": ["in", reviews]})
 
 
 def setup_world(test):

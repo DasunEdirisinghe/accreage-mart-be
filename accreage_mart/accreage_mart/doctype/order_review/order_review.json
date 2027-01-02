@@ -1,0 +1,211 @@
+{
+ "actions": [],
+ "autoname": "REV-.#####",
+ "creation": "2027-01-02 00:00:00.000000",
+ "doctype": "DocType",
+ "engine": "InnoDB",
+ "field_order": [
+  "order",
+  "direction",
+  "listing",
+  "seller",
+  "buyer",
+  "submitted_on",
+  "rating_section",
+  "quality",
+  "communication",
+  "rating",
+  "comment",
+  "photos",
+  "moderation_section",
+  "status",
+  "matched_words",
+  "hidden_reason",
+  "moderated_by",
+  "moderated_on",
+  "conversation_locked",
+  "sentiment",
+  "sentiment_confidence"
+ ],
+ "fields": [
+  {
+   "fieldname": "order",
+   "fieldtype": "Link",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Order",
+   "options": "Order",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "buyer_to_seller is a public review of the seller. seller_to_buyer is a private rating only sellers and staff may see.",
+   "fieldname": "direction",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Direction",
+   "options": "buyer_to_seller\nseller_to_buyer",
+   "reqd": 1
+  },
+  {
+   "fieldname": "listing",
+   "fieldtype": "Link",
+   "label": "Listing",
+   "options": "Listing",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "seller",
+   "fieldtype": "Link",
+   "label": "Seller",
+   "options": "Seller Profile",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "buyer",
+   "fieldtype": "Link",
+   "label": "Buyer",
+   "options": "User",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "submitted_on",
+   "fieldtype": "Datetime",
+   "label": "Submitted On",
+   "read_only": 1,
+   "search_index": 1
+  },
+  {
+   "fieldname": "rating_section",
+   "fieldtype": "Section Break",
+   "label": "Rating"
+  },
+  {
+   "fieldname": "quality",
+   "fieldtype": "Int",
+   "label": "Quality"
+  },
+  {
+   "fieldname": "communication",
+   "fieldtype": "Int",
+   "label": "Communication"
+  },
+  {
+   "fieldname": "rating",
+   "fieldtype": "Float",
+   "in_list_view": 1,
+   "label": "Rating",
+   "precision": "2",
+   "reqd": 1
+  },
+  {
+   "fieldname": "comment",
+   "fieldtype": "Small Text",
+   "label": "Comment"
+  },
+  {
+   "fieldname": "photos",
+   "fieldtype": "Table",
+   "label": "Photos",
+   "options": "Order Review Photo"
+  },
+  {
+   "fieldname": "moderation_section",
+   "fieldtype": "Section Break",
+   "label": "Moderation"
+  },
+  {
+   "default": "Public",
+   "fieldname": "status",
+   "fieldtype": "Select",
+   "in_list_view": 1,
+   "in_standard_filter": 1,
+   "label": "Status",
+   "options": "Public\nHeld\nHidden",
+   "reqd": 1,
+   "search_index": 1
+  },
+  {
+   "description": "The words that held this text for a staff check, one per line.",
+   "fieldname": "matched_words",
+   "fieldtype": "Small Text",
+   "label": "Matched Words",
+   "read_only": 1
+  },
+  {
+   "description": "Shown to the author.",
+   "fieldname": "hidden_reason",
+   "fieldtype": "Small Text",
+   "label": "Hidden Reason",
+   "read_only": 1
+  },
+  {
+   "fieldname": "moderated_by",
+   "fieldtype": "Link",
+   "label": "Moderated By",
+   "options": "User",
+   "read_only": 1
+  },
+  {
+   "fieldname": "moderated_on",
+   "fieldtype": "Datetime",
+   "label": "Moderated On",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "conversation_locked",
+   "fieldtype": "Check",
+   "label": "Conversation Locked"
+  },
+  {
+   "description": "A computer's guess, for staff only. It never hides a review or changes a score.",
+   "fieldname": "sentiment",
+   "fieldtype": "Select",
+   "in_standard_filter": 1,
+   "label": "Sentiment",
+   "options": "\npositive\nneutral\nnegative",
+   "read_only": 1
+  },
+  {
+   "fieldname": "sentiment_confidence",
+   "fieldtype": "Float",
+   "label": "Sentiment Confidence",
+   "precision": "3",
+   "read_only": 1
+  }
+ ],
+ "index_web_pages_for_search": 0,
+ "links": [],
+ "modified": "2027-01-02 00:00:00.000000",
+ "modified_by": "Administrator",
+ "module": "Accreage Mart",
+ "name": "Order Review",
+ "owner": "Administrator",
+ "permissions": [
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "System Manager"
+  },
+  {
+   "export": 1,
+   "read": 1,
+   "report": 1,
+   "role": "Admin"
+  },
+  {
+   "read": 1,
+   "report": 1,
+   "role": "Staff"
+  }
+ ],
+ "sort_field": "submitted_on",
+ "sort_order": "DESC",
+ "states": []
+}

@@ -408,6 +408,39 @@ def cancelled_by_role(order) -> str | None:
 	return SELLER if lu.owns_listing(order.get("seller"), user) else STAFF
 
 
+FAULT_SELLER = "seller"
+FAULT_BUYER = "buyer"
+FAULT_NONE = "none"
+FAULTS = (FAULT_SELLER, FAULT_BUYER, FAULT_NONE)
+
+
+def cancel_fault(order, actor: str) -> str:
+	"""Who is to blame when ``actor`` (buyer / seller / system) ends ``order``, judged from the
+	order as it is just before it is cancelled. Staff are not handled here: they choose.
+
+	- a timer ran out: whoever had to act and didn't;
+	- before the price was confirmed: nobody, both sides were free to walk away;
+	- the seller ends a confirmed order: the seller, unless the buyer had asked for it;
+	- the buyer ends it after a rejected slip: nobody.
+
+	A buyer who couldn't pay because the seller never gave bank details is never to blame."""
+	status = order.get("status")
+	if actor == SYSTEM:
+		if status == PENDING_CONFIRMATION:
+			return FAULT_SELLER
+		if status == NEGOTIATING:
+			party = open_offer_party(order.get("name"))
+			return {PARTY_BUYER: FAULT_SELLER, PARTY_SELLER: FAULT_BUYER}.get(party, FAULT_NONE)
+		return _buyer_fault_if_payable(order)
+	if status != CONFIRMED or actor == BUYER:
+		return FAULT_NONE
+	return _buyer_fault_if_payable(order) if order.get("cancel_requested") else FAULT_SELLER
+
+
+def _buyer_fault_if_payable(order) -> str:
+	return FAULT_BUYER if has_bank_details(order.get("seller")) else FAULT_NONE
+
+
 def cancel_refusal(order, actor: str) -> str | None:
 	"""Why ``actor`` may not cancel ``order`` right now, in plain words, or None if they may.
 	Mirrors :func:`can_transition` for ``-> cancelled`` with a message for each case."""

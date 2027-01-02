@@ -28,6 +28,7 @@ from frappe import _
 from frappe.utils import cint, flt, now_datetime
 
 from accreage_mart.utils import listing as lu
+from accreage_mart.utils.seller_stats import MIN_REVIEWS_FOR_SCORE, STAT_FIELDS, seller_score
 
 DEFAULT_PAGE_SIZE = 12
 MAX_PAGE_SIZE = 48
@@ -63,6 +64,7 @@ LISTING_COLUMNS = f"""
 	l.unit, l.price_per_unit, l.min_order_qty, l.quantity_available, l.low_stock_level,
 	l.district, l.location, l.organic, l.status, l.status_reason, l.resubmission_note,
 	l.creation, l.modified, sp.name as seller_profile, sp.business_name, sp.trust_score,
+	sp.average_rating, sp.review_count, sp.fulfilled_count, sp.unfulfilled_count,
 	a.name as auction_name, a.min_bid, a.start_time, a.end_time, a.duration_hours, a.cancelled,
 	if(l.selling_type = 'Direct', l.price_per_unit, a.min_bid) as display_price,
 	{_COVER} as cover_image
@@ -97,6 +99,11 @@ def _auction_summary(row, listing_status: str) -> dict | None:
 	}
 
 
+def _short_score(row) -> dict:
+	score = seller_score(row)
+	return {key: score[key] for key in ("trust_score", "is_new_seller", "review_count")}
+
+
 def _card(row) -> dict:
 	"""The public marketplace card. An explicit allow-list: nothing is added by accident."""
 	return {
@@ -117,7 +124,7 @@ def _card(row) -> dict:
 		"seller": {
 			"public_id": lu.public_seller_id(row.seller_profile),
 			"business_name": row.business_name,
-			"trust_score": row.trust_score,
+			**_short_score(row),
 		},
 		"auction": _auction_summary(row, lu.APPROVED),
 	}
@@ -167,6 +174,7 @@ def list_marketplace(
 	in_stock: int | None = None,
 	search: str | None = None,
 	seller: str | None = None,
+	min_rating: int | None = None,
 	sort: str = "newest",
 	page: int = 1,
 	page_size: int = DEFAULT_PAGE_SIZE,
@@ -174,7 +182,8 @@ def list_marketplace(
 	"""Published listings, filtered, searched, sorted and paginated.
 
 	``min_price`` / ``max_price`` apply to the price per unit of a Direct listing and to the
-	minimum bid of an Auction. ``seller`` is a seller's public id.
+	minimum bid of an Auction. ``seller`` is a seller's public id. ``min_rating`` (1-5) keeps
+	sellers with at least that trust score, which leaves out new sellers: they have no score yet.
 	"""
 	if sort not in SORTS:
 		frappe.throw(_("Unknown sort order."))
@@ -210,6 +219,11 @@ def list_marketplace(
 		profile = lu.seller_profile_from_public_id(seller)
 		where.append("l.seller = %(seller)s")
 		params["seller"] = profile or ""
+	if min_rating not in (None, "", 0, "0"):
+		if cint(min_rating) not in range(1, 6):
+			frappe.throw(_("Unknown seller rating."))
+		where.append("sp.review_count >= %(min_reviews)s and sp.trust_score >= %(min_rating)s")
+		params.update(min_reviews=MIN_REVIEWS_FOR_SCORE, min_rating=cint(min_rating))
 
 	condition = " and ".join(f"({clause})" for clause in where)
 	total = frappe.db.sql(f"select count(*) {LISTING_FROM} where {condition}", params)[0][0]
@@ -284,14 +298,14 @@ def _availability(listing) -> str:
 
 def _seller_card(profile: str) -> dict:
 	row = frappe.db.get_value(
-		"Seller Profile", profile, ["business_name", "district", "trust_score", "verified"], as_dict=True
+		"Seller Profile", profile, ["business_name", "district", "verified", *STAT_FIELDS], as_dict=True
 	)
 	return {
 		"public_id": lu.public_seller_id(profile),
 		"business_name": row.business_name,
 		"district": row.district,
-		"trust_score": row.trust_score,
 		"verified": bool(row.verified),
+		**seller_score(row),
 	}
 
 
@@ -448,7 +462,7 @@ def get_public_seller(public_id: str) -> dict:
 	row = frappe.db.get_value(
 		"Seller Profile",
 		profile,
-		["business_name", "district", "description", "trust_score", "verified", "creation"],
+		["business_name", "district", "description", "verified", "creation", *STAT_FIELDS],
 		as_dict=True,
 	)
 	live = frappe.db.sql(
@@ -460,7 +474,7 @@ def get_public_seller(public_id: str) -> dict:
 		"business_name": row.business_name,
 		"district": row.district,
 		"description": row.description,
-		"trust_score": row.trust_score,
+		**seller_score(row),
 		"verified": bool(row.verified),
 		"member_since": row.creation,
 		"live_listing_count": live,

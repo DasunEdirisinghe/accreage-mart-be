@@ -31,6 +31,8 @@
   "has_submitted_proof",
   "cancel_reason",
   "cancelled_by",
+  "cancel_fault",
+  "undelivered_upheld",
   "timeline_section",
   "confirmed_on",
   "paid_on",
@@ -39,6 +41,7 @@
   "column_break_timeline",
   "delivered_on",
   "completed_on",
+  "review_deadline",
   "invoice_section",
   "invoice_no",
   "invoice_file"
@@ -212,6 +215,22 @@
    "options": "User"
   },
   {
+   "description": "Who was at fault for the cancellation. Only the seller's fault counts against their trust score.",
+   "fieldname": "cancel_fault",
+   "fieldtype": "Select",
+   "label": "Cancel Fault",
+   "options": "\nseller\nbuyer\nnone",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "description": "Staff upheld a report that this paid order never arrived. It counts once against the seller, even if delivered later.",
+   "fieldname": "undelivered_upheld",
+   "fieldtype": "Check",
+   "label": "Undelivered Upheld",
+   "read_only": 1
+  },
+  {
    "fieldname": "timeline_section",
    "fieldtype": "Section Break",
    "label": "Timeline"
@@ -255,6 +274,13 @@
    "label": "Completed On"
   },
   {
+   "description": "Both sides can rate each other until this time.",
+   "fieldname": "review_deadline",
+   "fieldtype": "Datetime",
+   "label": "Review Deadline",
+   "read_only": 1
+  },
+  {
    "fieldname": "invoice_section",
    "fieldtype": "Section Break",
    "label": "Invoice"
@@ -272,7 +298,7 @@
  ],
  "index_web_pages_for_search": 0,
  "links": [],
- "modified": "2026-12-08 18:09:37.154546",
+ "modified": "2027-01-02 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Accreage Mart",
  "name": "Order",

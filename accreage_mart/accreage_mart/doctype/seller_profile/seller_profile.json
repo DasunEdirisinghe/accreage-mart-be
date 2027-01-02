@@ -18,6 +18,10 @@
   "verification_status",
   "rejection_reason",
   "total_sales",
+  "average_rating",
+  "review_count",
+  "fulfilled_count",
+  "unfulfilled_count",
   "bank_section",
   "bank_name",
   "bank_branch",
@@ -102,6 +106,35 @@
    "read_only": 1
   },
   {
+   "default": "0",
+   "fieldname": "average_rating",
+   "fieldtype": "Float",
+   "label": "Average Rating",
+   "precision": "2",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "review_count",
+   "fieldtype": "Int",
+   "label": "Review Count",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "fulfilled_count",
+   "fieldtype": "Int",
+   "label": "Fulfilled Count",
+   "read_only": 1
+  },
+  {
+   "default": "0",
+   "fieldname": "unfulfilled_count",
+   "fieldtype": "Int",
+   "label": "Unfulfilled Count",
+   "read_only": 1
+  },
+  {
    "fieldname": "bank_section",
    "fieldtype": "Section Break",
    "label": "Payment Details",
@@ -140,7 +173,7 @@
  ],
  "index_web_pages_for_search": 1,
  "links": [],
- "modified": "2026-12-08 00:00:00.000000",
+ "modified": "2027-01-02 00:00:00.000000",
  "modified_by": "Administrator",
  "module": "Accreage Mart",
  "name": "Seller Profile",

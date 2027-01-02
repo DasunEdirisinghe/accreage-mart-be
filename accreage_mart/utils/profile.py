@@ -9,6 +9,8 @@ single role the frontend routes on.
 import frappe
 from frappe import _
 
+from accreage_mart.utils.seller_stats import seller_score
+
 # Highest wins. Mirrors the frontend Role union.
 ROLE_PRECEDENCE = ("Admin", "Staff", "Seller", "Buyer")
 PLATFORM_ROLES = ROLE_PRECEDENCE
@@ -61,6 +63,7 @@ def get_profile(user: str, role: str | None = None) -> dict | None:
 		if not name:
 			return None
 		doc = frappe.get_doc("Seller Profile", name)
+		score = seller_score(doc)
 		return {
 			"id": doc.name,
 			"userId": user,
@@ -68,7 +71,9 @@ def get_profile(user: str, role: str | None = None) -> dict | None:
 			"location": doc.location,
 			"district": doc.district,
 			"description": doc.description,
-			"trustScore": doc.trust_score,
+			"trustScore": score["trust_score"],
+			"isNewSeller": score["is_new_seller"],
+			"reviewCount": score["review_count"],
 			"verified": bool(doc.verified),
 			"totalSales": doc.total_sales,
 		}

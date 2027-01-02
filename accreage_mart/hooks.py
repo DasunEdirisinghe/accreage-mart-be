@@ -174,6 +174,7 @@ scheduler_events = {
 	"daily": [
 		"accreage_mart.pricing.tasks.ingest_daily_prices",
 		"accreage_mart.utils.listing_images.delete_orphan_images",
+		"accreage_mart.utils.review_photos.delete_orphan_photos",
 	],
 	"cron": {
 		"* * * * *": [
@@ -276,6 +277,9 @@ has_permission = {
 	"Order": "accreage_mart.utils.order.order_has_permission",
 	"Order Offer": "accreage_mart.utils.order.order_child_has_permission",
 	"Payment Proof": "accreage_mart.utils.order.order_child_has_permission",
+	"Order Review": "accreage_mart.utils.review.staff_only_has_permission",
+	"Review Reply": "accreage_mart.utils.review.staff_only_has_permission",
+	"Content Report": "accreage_mart.utils.review.staff_only_has_permission",
 }
 
 permission_query_conditions = {
@@ -285,4 +289,7 @@ permission_query_conditions = {
 	"Order": "accreage_mart.utils.order.order_query_conditions",
 	"Order Offer": "accreage_mart.utils.order.order_offer_query_conditions",
 	"Payment Proof": "accreage_mart.utils.order.payment_proof_query_conditions",
+	"Order Review": "accreage_mart.utils.review.staff_only_query_conditions",
+	"Review Reply": "accreage_mart.utils.review.staff_only_query_conditions",
+	"Content Report": "accreage_mart.utils.review.staff_only_query_conditions",
 }
