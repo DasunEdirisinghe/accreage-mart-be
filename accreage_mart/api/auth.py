@@ -36,6 +36,7 @@ import frappe
 from frappe import _
 
 from accreage_mart.utils.credentials import (
+	can_set_password,
 	consume_key,
 	frontend_url,
 	is_key_valid,
@@ -88,10 +89,11 @@ def _lookup(email: str) -> str | None:
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def request_password_reset(email: str) -> dict:
 	"""Email a link to set a new password. Generic response either way. An account
-	still in "invited" gets the onboarding link instead of a reset link."""
+	still in "invited" gets the onboarding link instead of a reset link; a suspended or
+	deactivated one gets nothing."""
 	response = dict(_GENERIC_OK)
 	user_name = _lookup(email)
-	if user_name:
+	if user_name and can_set_password(user_name):
 		status = frappe.db.get_value("User", user_name, "custom_account_status")
 		link = (
 			send_onboarding_link(user_name)
@@ -117,7 +119,7 @@ def resend_activation(email: str) -> dict:
 
 @frappe.whitelist(allow_guest=True, methods=["POST"])
 def set_password(key: str, new_password: str) -> dict:
-	"""Set the password behind an emailed key and activate the account. Single use."""
+	"""Set the password behind an emailed key, activating an invited account. Single use."""
 	user_name = consume_key(key, new_password)
 	return {"ok": True, "email": user_name}
 
@@ -277,7 +279,8 @@ def list_accounts(kind: str = "staff") -> list[dict]:
 
 @frappe.whitelist(methods=["POST"])
 def set_account_status(email: str, status: str) -> dict:
-	"""Activate / suspend / deactivate an account. Admin/Administrator only."""
+	"""Activate / suspend / deactivate an account. Blocking one also cancels any set-password
+	link already sent to it. Admin/Administrator only."""
 	registration.require_admin()
 
 	if status not in ("active", "suspended", "deactivated"):
@@ -287,11 +290,10 @@ def set_account_status(email: str, status: str) -> dict:
 	if not frappe.db.exists("User", email):
 		frappe.throw(_("No such account."))
 
-	frappe.db.set_value(
-		"User",
-		email,
-		{"custom_account_status": status, "enabled": 1 if status == "active" else 0},
-	)
+	values = {"custom_account_status": status, "enabled": 1 if status == "active" else 0}
+	if status != "active":
+		values["reset_password_key"] = ""
+	frappe.db.set_value("User", email, values)
 	frappe.db.commit()
 	return {"ok": True}
 

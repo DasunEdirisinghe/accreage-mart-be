@@ -105,12 +105,28 @@ def send_password_reset(user_name: str) -> str | None:
 	return link if _expose_link() else None
 
 
+def can_set_password(user_name: str, *, for_update: bool = False) -> bool:
+	"""Whether an emailed link may set this account's password: it is waiting for its first
+	password, or it is in use. A suspended, deactivated or otherwise disabled account may not,
+	because only an admin can let it back in. ``for_update`` locks the row, so an admin blocking
+	the account at the same moment is not overwritten."""
+	account = frappe.db.get_value(
+		"User", user_name, ["custom_account_status", "enabled"], as_dict=True, for_update=for_update
+	)
+	if not account:
+		return False
+	if account.custom_account_status == "invited":
+		return True
+	return bool(account.enabled) and account.custom_account_status not in ("suspended", "deactivated")
+
+
 def is_key_valid(key: str) -> bool:
-	"""Whether a set-password key exists and hasn't expired (does not consume it)."""
+	"""Whether a set-password key exists, hasn't expired and belongs to an account that may use
+	it (does not consume it)."""
 	if not key:
 		return False
 	user_name = frappe.db.get_value("User", {"reset_password_key": key})
-	if not user_name:
+	if not user_name or not can_set_password(user_name):
 		return False
 	generated_on = frappe.db.get_value("User", user_name, "last_reset_password_key_generated_on")
 	if generated_on:
@@ -121,12 +137,13 @@ def is_key_valid(key: str) -> bool:
 
 
 def consume_key(key: str, new_password: str) -> str:
-	"""Validate the key, set the password, activate the account. Returns the user id."""
+	"""Validate the key and set the password. An invited account becomes active; any other
+	keeps the status it has. Returns the user id."""
 	if not key:
 		frappe.throw(_("This link is invalid."))
 
 	user_name = frappe.db.get_value("User", {"reset_password_key": key})
-	if not user_name:
+	if not user_name or not can_set_password(user_name, for_update=True):
 		frappe.throw(_("This link is invalid or has already been used."))
 
 	generated_on = frappe.db.get_value("User", user_name, "last_reset_password_key_generated_on")
@@ -138,16 +155,10 @@ def consume_key(key: str, new_password: str) -> str:
 	validate_password_policy(new_password, user_name)
 
 	_set_user_password(user_name, new_password)
-	frappe.db.set_value(
-		"User",
-		user_name,
-		{
-			"reset_password_key": "",
-			"enabled": 1,
-			"custom_account_status": "active",
-		},
-		update_modified=False,
-	)
+	values = {"reset_password_key": ""}
+	if frappe.db.get_value("User", user_name, "custom_account_status") == "invited":
+		values.update({"enabled": 1, "custom_account_status": "active"})
+	frappe.db.set_value("User", user_name, values, update_modified=False)
 	frappe.db.commit()
 	return user_name
 

@@ -1,11 +1,13 @@
 import frappe
 from frappe.tests.utils import FrappeTestCase
+from frappe.utils.password import check_password
 
 from accreage_mart.api.auth import (
 	account_hint,
 	check_reset_key,
 	request_password_reset,
 	resend_activation,
+	set_account_status,
 	set_password,
 )
 from accreage_mart.utils.credentials import consume_key, validate_password_policy
@@ -95,3 +97,56 @@ class TestCredentials(FrappeTestCase):
 		key = frappe.db.get_value("User", INVITEE, "reset_password_key") or self._issue_key()
 		set_password(key, "Harvest2026")
 		self.assertEqual(account_hint(INVITEE), {})  # now active
+
+	def _activate(self):
+		set_password(self._issue_key(), "Harvest2026")
+
+	def _account(self):
+		return frappe.db.get_value(
+			"User", INVITEE, ["enabled", "custom_account_status", "reset_password_key"], as_dict=True
+		)
+
+	def test_an_active_account_can_reset_its_password(self):
+		self._activate()
+		set_password(self._issue_key(), "Monsoon2027")
+		check_password(INVITEE, "Monsoon2027")
+		account = self._account()
+		self.assertEqual((account.enabled, account.custom_account_status), (1, "active"))
+		self.assertFalse(account.reset_password_key)
+
+	def test_a_blocked_account_gets_no_reset_link(self):
+		self._activate()
+		for status in ("suspended", "deactivated"):
+			with self.subTest(status=status):
+				set_account_status(INVITEE, status)
+				# Same answer as for an unknown address, so the status is not revealed.
+				self.assertEqual(request_password_reset(INVITEE), {"ok": True})
+				self.assertFalse(self._account().reset_password_key)
+
+	def test_blocking_an_account_cancels_a_link_already_sent(self):
+		self._activate()
+		for status in ("suspended", "deactivated"):
+			with self.subTest(status=status):
+				set_account_status(INVITEE, "active")
+				key = self._issue_key()
+				set_account_status(INVITEE, status)
+				self.assertFalse(check_reset_key(key)["valid"])
+				with self.assertRaises(frappe.ValidationError):
+					set_password(key, "Monsoon2027")
+				account = self._account()
+				self.assertEqual((account.enabled, account.custom_account_status), (0, status))
+
+	def test_a_key_still_stored_on_a_blocked_account_does_not_work(self):
+		"""Accounts blocked before keys were cleared, or edited directly, may still hold one."""
+		self._activate()
+		for status, enabled in (("suspended", 0), ("deactivated", 0), ("suspended", 1), ("active", 0)):
+			with self.subTest(status=status, enabled=enabled):
+				frappe.db.set_value("User", INVITEE, {"custom_account_status": "active", "enabled": 1})
+				key = self._issue_key()
+				frappe.db.set_value("User", INVITEE, {"custom_account_status": status, "enabled": enabled})
+				self.assertFalse(check_reset_key(key)["valid"])
+				with self.assertRaises(frappe.ValidationError):
+					set_password(key, "Monsoon2027")
+				check_password(INVITEE, "Harvest2026")  # the old password is untouched
+				account = self._account()
+				self.assertEqual((account.enabled, account.custom_account_status), (enabled, status))
